@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nhận Diện Cảm Xúc Đa Phương Thức (Khuôn Mặt & Giọng Nói) — Đặt Vấn Đề, Xử Lý Dữ Liệu & Tối Ưu Hóa</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+  body {
+    font-family: "Segoe UI", "Inter", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #0f172a;
+    --blue: #1f4e79; --blue-soft: #e3edf7;
+    --orange: #c2610c; --orange-soft: #ffedd5;
+    --green: #2f7d4f; --green-soft: #e6f4ea;
+    --purple: #0f766e; --purple-soft: #e0f2f1;
+    --red: #b42318; --red-soft: #fdecea;
+    --slate: #475569; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc;
+  }
+  .deck {
+    position: absolute; left: 50%; top: 50%;
+    width: 1280px; height: 720px;
+    transform-origin: center center;
+    background: #ffffff; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.45);
+    border-radius: 6px;
+  }
+  .slide {
+    position: absolute; inset: 0 0 40px 0;
+    padding: 36px 56px 18px 56px;
+    opacity: 0; visibility: hidden;
+    transition: opacity .35s ease, transform .35s ease;
+    transform: translateX(24px);
+    display: flex; flex-direction: column;
+  }
+  .slide.active { opacity: 1; visibility: visible; transform: none; }
+  .slide.prev { transform: translateX(-24px); }
+
+  /* Header of a slide */
+  .tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--blue); margin-bottom: 6px;
+  }
+  .tag .num {
+    background: var(--blue); color: #fff; border-radius: 999px;
+    width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
+  }
+  h1 { font-size: 46px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
+  h2 { font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; margin-bottom: 14px; }
+  h3 { font-size: 18px; font-weight: 700; margin-bottom: 7px; }
+  p, li { font-size: 16px; line-height: 1.48; color: #1e293b; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; line-height: 1.45; }
+  .xs { font-size: 12.5px; line-height: 1.4; }
+  ul.clean { list-style: none; }
+  ul.clean li { padding-left: 20px; position: relative; margin-bottom: 6px; }
+  ul.clean li::before { content: ""; position: absolute; left: 4px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
+  ul.clean.orange li::before { background: var(--orange); }
+  ul.clean.green li::before { background: var(--green); }
+  ul.clean.red li::before { background: var(--red); }
+  ul.clean.purple li::before { background: var(--purple); }
+  b, strong { font-weight: 700; }
+  code, .mono { font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: .91em; }
+  code { background: #f1f5f9; border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; }
+
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .g55 { grid-template-columns: 1.12fr .88fr; }
+  .g64 { grid-template-columns: 1.38fr 1fr; }
+  .g46 { grid-template-columns: 1fr 1.38fr; }
+  .fill { flex: 1; min-height: 0; }
+  .center { display: flex; align-items: center; justify-content: center; }
+
+  .card {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+  }
+  .card.blue { background: var(--blue-soft); border-color: #c5d7ea; }
+  .card.orange { background: var(--orange-soft); border-color: #fed7aa; }
+  .card.green { background: var(--green-soft); border-color: #c3e6cf; }
+  .card.purple { background: var(--purple-soft); border-color: #b9e2de; }
+  .card.red { background: var(--red-soft); border-color: #f5c6c1; }
+  .card.dark { background: #0f172a; border-color: #0f172a; color: #e2e8f0; }
+  .card.dark p, .card.dark li { color: #e2e8f0; }
+
+  .kpi { text-align: center; padding: 12px 10px; }
+  .kpi .v { font-size: 31px; font-weight: 800; letter-spacing: -.02em; }
+  .kpi .l { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .formula {
+    font-family: "Cambria Math", "Times New Roman", serif; font-size: 21px; text-align: center;
+    background: #fff; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 10px 14px;
+  }
+  .formula i { font-style: italic; }
+
+  img.fig {
+    width: 100%; height: 100%; object-fit: contain; border-radius: 10px;
+    border: 1.5px solid var(--line); background: #fff; cursor: zoom-in;
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  }
+  img.fig:hover, svg.zoomable:hover {
+    border-color: var(--blue);
+    box-shadow: 0 8px 24px rgba(31,78,121,.22);
+    transform: translateY(-2px);
+  }
+  svg.zoomable {
+    cursor: zoom-in; border-radius: 10px; border: 1.5px solid transparent;
+    background: #fff; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  }
+  .figbox { position: relative; min-height: 0; }
+  .figbox.fill { flex: 1 1 0; min-height: 0; overflow: hidden; }
+  .card svg { max-height: 100%; height: auto; display: block; }
+  .figbox::after {
+    content: "🔍 Bấm để phóng to";
+    position: absolute; right: 12px; top: 12px;
+    background: rgba(15, 23, 42, .82); color: #fff;
+    font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px;
+    opacity: 0; transform: translateY(-4px); pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+  }
+  .figbox:hover::after { opacity: 1; transform: none; }
+  .cap { font-size: 12.5px; color: var(--muted); margin-top: 5px; text-align: center; }
+
+  /* Emotion sample strip */
+  .emo-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+  .emo-item {
+    background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+  }
+  .emo-item img {
+    width: 56px; height: 56px; object-fit: cover; border-radius: 6px; image-rendering: auto;
+    border: 1px solid #cbd5e1; margin-bottom: 4px; cursor: zoom-in;
+  }
+  .emo-item b { font-size: 12.5px; color: #0f172a; }
+  .emo-item span { font-size: 11px; color: var(--muted); }
+
+  /* Lightbox / Zoom Modal */
+  .zoom-modal {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(15, 23, 42, .92); backdrop-filter: blur(6px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 0; visibility: hidden; transition: opacity .22s ease, visibility .22s ease;
+    user-select: none;
+  }
+  .zoom-modal.open { opacity: 1; visibility: visible; }
+  .zoom-toolbar {
+    position: fixed; top: 16px; right: 24px; z-index: 10001;
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(30, 41, 59, .92); border: 1px solid rgba(255,255,255,.18);
+    padding: 6px 12px; border-radius: 999px; color: #f8fafc; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  }
+  .zoom-toolbar button {
+    background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.2);
+    border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: background .15s ease;
+  }
+  .zoom-toolbar button:hover { background: rgba(255,255,255,.26); }
+  .zoom-stage {
+    width: 94vw; height: 84vh; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; cursor: grab; position: relative;
+  }
+  .zoom-stage.dragging { cursor: grabbing; }
+  .zoom-content {
+    max-width: 92vw; max-height: 82vh; background: #fff; border-radius: 12px;
+    padding: 10px; box-shadow: 0 24px 64px rgba(0,0,0,.6);
+    transform-origin: center center; transition: transform .12s ease-out;
+  }
+  .zoom-stage.dragging .zoom-content { transition: none; }
+  img.zoom-content { object-fit: contain; width: auto; height: auto; }
+  div.zoom-content svg { width: 86vw; height: 76vh; display: block; }
+  .zoom-caption {
+    margin-top: 10px; color: #e2e8f0; font-size: 15px; font-weight: 500;
+    text-align: center; max-width: 85vw;
+  }
+
+  table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.t th { background: #0f172a; color: #fff; font-weight: 600; padding: 7px 9px; text-align: left; }
+  table.t td { padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.t tr:nth-child(even) td { background: #f8fafc; }
+  table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.t tr.best td { background: var(--green-soft) !important; font-weight: 700; }
+  table.t tr.warn td { background: var(--red-soft) !important; }
+
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--line); background: #fff; margin: 2px 3px 2px 0; }
+  .pill.blue { background: var(--blue-soft); border-color: #c5d7ea; color: #183d5f; }
+  .pill.orange { background: var(--orange-soft); border-color: #fed7aa; color: #8a4309; }
+  .pill.green { background: var(--green-soft); border-color: #c3e6cf; color: #22603b; }
+  .pill.purple { background: var(--purple-soft); border-color: #b9e2de; color: #0b5c55; }
+  .pill.red { background: var(--red-soft); border-color: #f5c6c1; color: #8c1810; }
+  .pill.gray { background: #f1f5f9; color: #334155; }
+
+  .note {
+    border-left: 4px solid var(--orange); background: #fff7ed; padding: 9px 13px; border-radius: 0 10px 10px 0;
+    font-size: 14px; line-height: 1.44; color: #431407;
+  }
+  .note.blue { border-color: var(--blue); background: #f1f6fb; color: #12263c; }
+  .note.green { border-color: var(--green); background: #f1f8f3; color: #052e16; }
+  .note.red { border-color: var(--red); background: #fdf3f2; color: #450a0a; }
+  .note.purple { border-color: var(--purple); background: #f0fdfa; color: #042f2e; }
+
+  /* Bottom bar */
+  .bar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 40px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; border-top: 1px solid var(--line); background: #fff;
+    font-size: 13px; color: var(--muted); z-index: 5;
+  }
+  .bar .sections { display: flex; gap: 6px; }
+  .bar .sections span { padding: 3px 10px; border-radius: 999px; cursor: pointer; transition: background .15s; }
+  .bar .sections span:hover { background: #f1f5f9; }
+  .bar .sections span.on { background: var(--blue); color: #fff; font-weight: 600; }
+  .bar .ctrl { display: flex; align-items: center; gap: 8px; }
+  .bar button {
+    border: 1px solid var(--line); background: #fff; border-radius: 8px; width: 30px; height: 26px; cursor: pointer;
+    font-size: 14px; color: #0f172a;
+  }
+  .bar button:hover { background: #f1f5f9; }
+  .progress { position: absolute; left: 0; bottom: 40px; height: 3px; background: var(--blue); transition: width .35s ease; z-index: 6; }
+
+  /* Title slide */
+  .title-slide { background: linear-gradient(135deg, #0f172a 0%, #16324f 58%, #1f4e79 100%); color: #fff; justify-content: center; }
+  .title-slide h1 { color: #fff; font-size: 50px; }
+  .title-slide p { color: #cbd5e1; }
+  .agenda { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
+  .agenda .a { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); color: #fff; padding: 10px 15px; border-radius: 12px; font-size: 15.5px; }
+  .agenda .a b { color: #9cc0e3; margin-right: 6px; }
+
+  /* Section divider */
+  .divider { background: #0f172a; color: #fff; justify-content: center; }
+  .divider .big { font-size: 116px; font-weight: 900; color: #16324f; line-height: 1; }
+  .divider h1 { color: #fff; }
+  .divider p { color: #94a3b8; font-size: 20px; margin-top: 10px; max-width: 960px; }
+
+  /* Interactive controls & Fusion Simulator */
+  .controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .controls input[type=range] { width: 150px; accent-color: var(--blue); }
+  .controls select, .btn-chip {
+    font-family: inherit; font-size: 13px; font-weight: 600; padding: 4px 10px;
+    border-radius: 8px; border: 1px solid var(--line); background: #fff; color: #0f172a; cursor: pointer;
+  }
+  .btn-chip.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+  /* Charts */
+  .hbars .row { display: grid; grid-template-columns: 245px 1fr 96px; align-items: center; gap: 10px; margin: 5px 0; font-size: 13.5px; }
+  .hbars .track { background: #f1f5f9; border-radius: 6px; height: 20px; position: relative; overflow: hidden; }
+  .hbars .fillb { height: 100%; border-radius: 6px; transition: width .6s ease; }
+  .hbars .val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .vbars { display: flex; align-items: flex-end; gap: 5px; height: 136px; padding-top: 8px; border-bottom: 1px solid #cbd5e1; }
+  .vbars .b { flex: 1; border-radius: 4px 4px 0 0; position: relative; transition: height .4s ease; }
+  .vbars .b:hover::after {
+    content: attr(data-t); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #fff; font-size: 12px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; margin-bottom: 4px; z-index: 4;
+  }
+  .vlabels { display: flex; gap: 5px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .vlabels span { flex: 1; text-align: center; }
+
+  /* Flow steps */
+  .flow { display: flex; align-items: stretch; gap: 7px; }
+  .flow .st { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; position: relative; }
+  .flow .st .n { font-size: 11.5px; font-weight: 800; color: var(--blue); letter-spacing: .05em; }
+  .flow .st h4 { font-size: 14.5px; margin: 2px 0 4px; color: #0f172a; }
+  .flow .st p { font-size: 12.5px; line-height: 1.38; color: #334155; }
+  .flow .arrow { display: flex; align-items: center; color: #94a3b8; font-size: 19px; font-weight: 700; }
+
+  /* Spatial grid demo (48 vs 96) */
+  .fmap-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-top: 6px; }
+  .fmap-box {
+    border: 1.5px solid #cbd5e1; background: #fff; border-radius: 7px; padding: 5px 8px;
+    text-align: center; font-size: 12px; font-weight: 700; flex: 1;
+  }
+  .fmap-box small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+  .fmap-box.bad { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+  .fmap-box.good { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+
+  /* Reveal */
+  .reveal-btn {
+    align-self: flex-start; border: none; background: var(--blue); color: #fff; padding: 8px 16px; border-radius: 10px;
+    font-size: 14.5px; font-weight: 600; cursor: pointer; margin: 4px 0 10px;
+  }
+  .reveal-btn:hover { background: #183d5f; }
+  .reveal { display: none; }
+  .reveal.show { display: block; animation: fadein .4s ease; }
+  .reveal.show.grid { display: grid; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .q {
+    font-size: 22px; font-weight: 700; line-height: 1.35; padding: 14px 18px; border-radius: 14px;
+    background: linear-gradient(90deg, #f1f6fb, #fff); border: 1px solid #c5d7ea; margin-bottom: 6px;
+  }
+  .q span { color: var(--blue); }
+  .help { position: absolute; right: 18px; top: 12px; font-size: 12px; color: #94a3b8; z-index: 4; }
+
+  /* ================== PRINT STYLES FOR PDF EXPORT ================== */
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    *, *::before, *::after { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    ::-webkit-scrollbar { display: none !important; }
+    html, body {
+      width: 1280px !important; height: auto !important; min-height: 100% !important;
+      overflow: visible !important; background: #ffffff !important; margin: 0 !important; padding: 0 !important;
+      counter-reset: slide-counter;
+    }
+    .deck {
+      position: static !important; left: auto !important; top: auto !important; transform: none !important;
+      width: 1280px !important; height: auto !important; box-shadow: none !important; border-radius: 0 !important;
+      overflow: visible !important; margin: 0 !important; padding: 0 !important;
+    }
+    .slide {
+      position: relative !important; inset: auto !important;
+      width: 1280px !important; height: 720px !important; min-height: 720px !important; max-height: 720px !important;
+      box-sizing: border-box !important; page-break-after: always !important; break-after: page !important;
+      page-break-inside: avoid !important; break-inside: avoid !important;
+      opacity: 1 !important; visibility: visible !important; transform: none !important;
+      margin: 0 !important; padding: 36px 56px 28px 56px !important; display: flex !important; flex-direction: column !important;
+      overflow: hidden !important; counter-increment: slide-counter;
+    }
+    .slide:last-of-type { page-break-after: auto !important; break-after: auto !important; }
+    .slide::after {
+      content: "Slide " counter(slide-counter) " / 28 · Nhận Diện Cảm Xúc Đa Phương Thức (Face + Audio Deep Learning)";
+      position: absolute; right: 56px; bottom: 10px; font-size: 11px; color: #94a3b8; font-family: inherit; font-weight: 500;
+    }
+    .slide.title-slide::after, .slide.divider::after { color: #64748b; }
+    .bar, .progress, .help, .zoom-modal, .zoom-toolbar, .reveal-btn { display: none !important; }
+    .figbox::after { display: none !important; }
+    .controls input { display: none !important; }
+    .reveal { display: block !important; opacity: 1 !important; visibility: visible !important; animation: none !important; }
+    .reveal.grid { display: grid !important; }
+    .hbars .fillb { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+  <div class="help" id="help">← → để chuyển slide · Bấm biểu đồ để phóng to · F: toàn màn hình</div>
+
+  <!-- ================= 1. TITLE ================= -->
+  <section class="slide title-slide" data-sec="0">
+    <div class="tag" style="color:#9cc0e3">Đồ án Chuyên ngành · Học Sâu Đa Phương Thức (Multimodal Deep Learning)</div>
+    <h1>Nhận Diện Cảm Xúc Con Người<br>Từ Khuôn Mặt &amp; Tín Hiệu Âm Thanh</h1>
+    <p style="font-size:20px;margin-top:14px;max-width:980px">
+      Trọng tâm kỹ thuật: <b style="color:#fff">Định hình bài toán 7 lớp sạch nhãn</b>, <b style="color:#fff">xử lý dữ liệu chống rò rỉ &amp; chuẩn hóa tín hiệu âm học</b>,
+      cùng chuỗi <b style="color:#fff">tối ưu hóa kiến trúc – hàm mất mát – phần cứng – hợp nhất xác suất</b>.
+    </p>
+    <p style="font-size:15.5px;margin-top:10px">
+      Quy mô thực nghiệm: <b style="color:#fff">70.000</b> ảnh mặt cân bằng · <b style="color:#fff">21.109</b> mẫu thoại từ 246 người nói ·
+      <b style="color:#fff">12,38M</b> tham số · Suy luận <b style="color:#fff">100% On-Device</b> (PyTorch &amp; ONNX Web)
+    </p>
+    <div class="agenda">
+      <div class="a"><b>01</b>Giới thiệu bài toán</div>
+      <div class="a"><b>02</b>Xử lý dữ liệu &amp; chống rò rỉ</div>
+      <div class="a"><b>03</b>Tối ưu hóa toàn diện</div>
+      <div class="a"><b>04</b>Kết quả &amp; chẩn đoán lỗi</div>
+      <div class="a"><b>05</b>Câu hỏi phản biện</div>
+    </div>
+  </section>
+
+  <!-- ================= SECTION 1: GIỚI THIỆU BÀI TOÁN ================= -->
+  <section class="slide divider" data-sec="1">
+    <div class="big">01</div>
+    <h1>Giới thiệu &amp; Đặt vấn đề</h1>
+    <p>Vì sao nhận diện đơn phương thức dễ thất bại, cách định nghĩa thang nhãn sạch và kiến trúc hai nhánh độc lập</p>
+  </section>
+
+  <!-- Slide 3 -->
+  <section class="slide" data-sec="1">
+    <div class="tag"><span class="num">1</span>Đặt vấn đề thực tiễn</div>
+    <h2>Nhìn mặt hay nghe giọng riêng lẻ đều mang “điểm mù”</h2>
+    <div class="grid g3" style="margin-bottom:14px">
+      <div class="card blue">
+        <h3>🎭 Điểm mù Thị giác (Face-only)</h3>
+        <p class="small">Người dùng <b>đeo kính, cúi đầu, ngược sáng</b> hoặc giữ <b>“nụ cười xã giao”</b> dù giọng đang run vì lo sợ hay tức giận.</p>
+      </div>
+      <div class="card orange">
+        <h3>🎙️ Điểm mù Âm học (Audio-only)</h3>
+        <p class="small">Khoảng lặng không nói, <b>tạp âm môi trường, khác biệt micro</b>, hoặc nói nhỏ nhẹ khi buồn dễ bị nhầm với trung tính.</p>
+      </div>
+      <div class="card green">
+        <h3>🤝 Bổ trợ Sinh học Tự nhiên</h3>
+        <p class="small"><b>Mặt</b> bắt nhạy khẩu hình mở (<i>vui, ngạc nhiên</i>); <b>Giọng</b> bắt nhạy năng lượng &amp; cao độ $F_0$ (<i>giận dữ, sợ hãi, buồn</i>).</p>
+      </div>
+    </div>
+    <div class="grid g2 fill">
+      <div class="card">
+        <h3>Bối cảnh ứng dụng mục tiêu</h3>
+        <ul class="clean">
+          <li><b>Tương tác Người – Máy (HCI) &amp; Trợ lý ảo:</b> điều chỉnh phản hồi theo trạng thái tâm lý thời gian thực.</li>
+          <li><b>Tổng đài CSKH &amp; E-Learning:</b> phát hiện sớm khách hàng bức xúc hoặc học viên căng thẳng, mất tập trung.</li>
+          <li><b>Yêu cầu triển khai thực tế:</b> gọn nhẹ (&lt; 50 MB), chạy mượt trên <b>GPU phòng Lab</b> lẫn <b>Trình duyệt Web cá nhân</b> không cần gửi video nhạy cảm lên máy chủ.</li>
+        </ul>
+      </div>
+      <div class="card dark">
+        <h3 style="color:#9cc0e3">Ba bài toán kỹ thuật cốt lõi cần giải</h3>
+        <p class="small"><b>1. Dữ liệu không đồng nhất:</b> Ảnh mặt là lưới pixel 2D tĩnh, âm thanh là sóng 1D biến thiên theo thời gian và lệch miền thu âm (domain shift).</p>
+        <p class="small" style="margin-top:8px"><b>2. Dễ học vẹt &amp; rò rỉ:</b> Mô hình dễ học thuộc khuôn mặt/âm sắc người nói hoặc hỏng âm thầm nếu lệch chuẩn tiền xử lý giữa lúc train và realtime.</p>
+        <p class="small" style="margin-top:8px;color:#fbbf24;font-weight:700">3. Hợp nhất sao cho nhánh đúng cứu nhánh sai, thay vì kéo nhau xuống?</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 4 -->
+  <section class="slide" data-sec="1">
+    <div class="tag"><span class="num">1</span>Phát biểu bài toán &amp; Thiết kế không gian nhãn</div>
+    <h2>Chuẩn hóa về 7 cảm xúc cơ bản: thà ít lớp sạch hơn nhiều lớp nhiễu</h2>
+    <div class="emo-strip" style="margin-bottom:12px">
+      <div class="emo-item"><img class="fig" src="results/eda/face_emotion_0_angry.png" alt="0: Angry (Giận dữ)"><b>0 · Angry</b><span>Giận dữ</span></div>
+      <div class="emo-item"><img class="fig" src="results/eda/face_emotion_1_disgust.png" alt="1: Disgust (Ghê tởm)"><b>1 · Disgust</b><span>Ghê tởm</span></div>
+      <div class="emo-item"><img class="fig" src="results/eda/face_emotion_2_fear.png" alt="2: Fear (Sợ hãi)"><b>2 · Fear</b><span>Sợ hãi</span></div>
+      <div class="emo-item"><img class="fig" src="results/eda/face_emotion_3_happy.png" alt="3: Happy (Vui vẻ)"><b>3 · Happy</b><span>Vui vẻ</span></div>
+      <div class="emo-item"><img class="fig" src="results/eda/face_emotion_4_sad.png" alt="4: Sad (Buồn)"><b>4 · Sad</b><span>Buồn</span></div>
+      <div class="emo-item"><img class="fig" src="results/eda/face_emotion_5_surprise.png" alt="5: Surprise (Ngạc nhiên)"><b>5 · Surprise</b><span>Ngạc nhiên</span></div>
+      <div class="emo-item"><img class="fig" src="results/eda/face_emotion_6_neutral.png" alt="6: Neutral (Trung tính)"><b>6 · Neutral</b><span>Trung tính</span></div>
+    </div>
+    <div class="grid g55 fill">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="formula" style="font-size:19px">
+          (<i>I</i><sub>face</sub> ∈ ℝ<sup>1×48×48</sup>, &nbsp;<i>s</i><sub>audio</sub>(<i>t</i>) ∈ ℝ<sup>64.000</sup>)
+          &nbsp;→&nbsp; <i>p</i><sub>fused</sub> ∈ Δ<sup>6</sup> &nbsp;→&nbsp; <i>ŷ</i> = argmax<sub><i>c</i>∈{0..6}</sub> <i>p</i><sub>fused,<i>c</i></sub>
+        </div>
+        <div class="card">
+          <h3>Vì sao dùng chung đúng 1 bảng mã <code>0..6</code>?</h3>
+          <ul class="clean small">
+            <li>Khớp giao thoa tự nhiên giữa chuẩn Ekman trên ảnh mặt (<b>FER2013</b>) và 3 bộ thoại (<b>RAVDESS, CREMA-D, ASVP-ESD</b>).</li>
+            <li>Hai nhánh xuất ra hai vector xác suất <b>cùng chiều, cùng thứ tự lớp</b> → gộp trực tiếp không cần ma trận ánh xạ trung gian.</li>
+            <li>Loại bỏ 4 mã âm thanh phi ngôn ngữ của ASVP (<i>pleasure, pain, breath, disappointment</i>) vì không có nhãn tương ứng ở nhánh mặt.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card red" style="display:flex;flex-direction:column;gap:8px">
+        <h3>⚠️ Bài học thiết kế (Quyết định D-13): Loại bỏ thử nghiệm 10 lớp</h3>
+        <p class="small">Nhóm từng thử mở rộng thêm 3 lớp (<code>7: contempt</code>, <code>8: boredom</code>, <code>9: excited</code>), nhưng Test Acc nhánh mặt sụt xuống chỉ còn <b>48,33%</b> vì 3 nguyên nhân gốc rễ:</p>
+        <ul class="clean red small">
+          <li><b>Nhãn giả (Proxy noise):</b> <code>excited</code> không có ảnh gốc chuẩn, lấy tạm từ ảnh <code>happy</code> khiến mô hình tự mâu thuẫn với lớp <code>happy</code> đã học tốt.</li>
+          <li><b>Thiếu mẫu nghiêm trọng:</b> <code>boredom</code> chỉ có 358 ảnh; <code>contempt</code> lệch chuẩn thu thập.</li>
+          <li><b>Lệch giao diện – mô hình:</b> UI 10 lớp đi với checkpoint 7 lớp tạo ra 3 “lớp chết” xác suất 0%. Thu về <b>7 lớp chuẩn</b> giúp đồng bộ 100% dữ liệu – mô hình – Web UI.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 5 -->
+  <section class="slide" data-sec="1">
+    <div class="tag"><span class="num">1</span>Kiến trúc hệ thống &amp; Thước đo thành công</div>
+    <h2>Hai nhánh CNN chuyên biệt + Hợp nhất muộn (Late Fusion)</h2>
+    <div class="flow" style="margin-bottom:14px">
+      <div class="st" style="border-top:4px solid var(--blue)"><div class="n">NHÁNH MẶT</div><h4>Ảnh xám 48×48 → 96×96</h4><p>Chuẩn hóa Z-score + Augment hình học &amp; Random Erasing</p></div>
+      <div class="arrow">›</div>
+      <div class="st" style="border-top:4px solid var(--blue)"><div class="n">FACE-CNN</div><h4>ResNet-18 (1 kênh)</h4><p><b>11,17M</b> tham số · Pretrained ImageNet → <code>p_face</code> [7]</p></div>
+      <div class="arrow">+</div>
+      <div class="st" style="border-top:4px solid var(--purple)"><div class="n">NHÁNH TIẾNG</div><h4>WAV 4s → Mel 128×128</h4><p>Librosa canonical [-80, 0] dB + Z-score + SpecAugment</p></div>
+      <div class="arrow">›</div>
+      <div class="st" style="border-top:4px solid var(--purple)"><div class="n">AUDIO-CNN</div><h4>VGG-style 4 khối</h4><p><b>1,21M</b> tham số · Train từ đầu → <code>p_audio</code> [7]</p></div>
+      <div class="arrow">›</div>
+      <div class="st" style="border-top:4px solid var(--green)"><div class="n">LATE FUSION</div><h4>Geometric (w = 0,5)</h4><p>Trung bình nhân xác suất → <code>p_fused</code> [7] &amp; nhãn <i>ŷ</i></p></div>
+    </div>
+    <div class="grid g2 fill">
+      <div class="card">
+        <h3>Vì sao chọn Late Fusion (Decision D-03 &amp; D-14)?</h3>
+        <ul class="clean small">
+          <li><b>Huấn luyện độc lập:</b> tận dụng tối đa 70.000 ảnh mặt và 21.109 mẫu thoại <b>không cần thu từ cùng một video</b> (unpaired multimodal training).</li>
+          <li><b>Không lệch tốc độ hội tụ:</b> Face fine-tune hội tụ ở epoch 19, trong khi Audio học từ đầu cần tới 56 epoch.</li>
+          <li><b>Chịu lỗi linh hoạt lúc chạy thật:</b> mất mặt vẫn còn <code>AUDIO-ONLY</code>; im lặng vẫn chạy <code>FACE-ONLY</code>.</li>
+          <li><b>Cố định đúng 2 mô hình gọn:</b> loại bỏ các nhánh phụ rườm rà (<code>part_head</code>, <code>tone_head</code>) để khớp tuyệt đối <code>state_dict</code> thực tế.</li>
+        </ul>
+      </div>
+      <div class="card blue">
+        <h3>Hệ tiêu chí đánh giá 2 tầng (<code>eval_config.yaml</code>)</h3>
+        <table class="t" style="font-size:13.5px;margin-top:4px">
+          <tr><th>Tầng đánh giá</th><th>Chỉ số</th><th class="num">Ngưỡng mục tiêu</th></tr>
+          <tr><td>Nhánh Khuôn mặt</td><td>Test Accuracy / Macro-F1</td><td class="num">≥ 65% / ≥ 60%</td></tr>
+          <tr><td>Nhánh Giọng nói</td><td>Test Accuracy (Zero speaker leak)</td><td class="num">≥ 60–70%</td></tr>
+          <tr><td>Đa phương thức</td><td>Fusion Acc &amp; Mức tăng so với đơn lẻ</td><td class="num">≥ 70% &amp; <b>+3,0 điểm</b></td></tr>
+          <tr><td>Toàn Pipeline</td><td>Độ trễ End-to-End / Báo cáo Offline</td><td class="num">≤ 200 ms / &lt; 10 MB</td></tr>
+        </table>
+        <p class="xs muted" style="margin-top:8px">Chọn <code>best.pt</code> và Early Stopping hoàn toàn theo <b>Validation Macro-F1</b> (coi trọng ngang nhau cả lớp ít mẫu lẫn nhiều mẫu), tuyệt đối không chạm vào tập Test khi tinh chỉnh.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SECTION 2: XỬ LÝ DỮ LIỆU ================= -->
+  <section class="slide divider" data-sec="2">
+    <div class="big">02</div>
+    <h1>Xử lý dữ liệu &amp; Chống rò rỉ</h1>
+    <p>Tái cân bằng phân bố lớp · Gộp đa nguồn thoại · Cách ly người nói · Chuẩn hóa phổ Mel canonical</p>
+  </section>
+
+  <!-- Slide 7 -->
+  <section class="slide" data-sec="2">
+    <div class="tag"><span class="num">2</span>Quy mô &amp; Tiến hóa bộ dữ liệu</div>
+    <h2>Giải bài toán lệch lớp 16,5× ở Mặt và thiếu lớp <code>surprise</code> ở Tiếng</h2>
+    <div class="grid g2 fill">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h3>😊 Nhánh Khuôn mặt: Từ FER2013 gốc → Bộ cân bằng 70.000 ảnh</h3>
+        <table class="t" style="font-size:13.5px">
+          <tr><th>Bộ dữ liệu</th><th class="num">Train</th><th class="num">Val</th><th class="num">Test</th><th>Đặc điểm phân bố</th></tr>
+          <tr><td>FER2013 gốc (Lần 1–2)</td><td class="num">28.709</td><td class="num">3.589</td><td class="num">3.589</td><td>Lệch <b>16,5×</b> (<code>happy</code> 7.215 vs <code>disgust</code> 436)</td></tr>
+          <tr class="best"><td>Bộ cân bằng 7 lớp (Hiện hành)</td><td class="num">49.000</td><td class="num">10.500</td><td class="num">10.500</td><td><b>Đúng 7.000 / 1.500 / 1.500 mẫu mỗi lớp</b></td></tr>
+        </table>
+        <div class="figbox fill"><img class="fig" src="results/eda/face_train_dist.png" alt="Phân bố dữ liệu khuôn mặt"></div>
+        <div class="cap">EDA gốc giúp phát hiện sự khan hiếm nghiêm trọng của lớp <code>disgust</code> (1,5%), dẫn tới việc xây dựng bộ cân bằng 10k lọc 7 lớp (D-16).</div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h3>🎙️ Nhánh Giọng nói: Gộp 3 Corpus quốc tế (21.109 WAV · 246 người nói)</h3>
+        <table class="t" style="font-size:13.5px">
+          <tr><th>Nguồn thu âm</th><th class="num">Số WAV</th><th class="num">Speakers</th><th>Vai trò đóng góp trong Pipeline</th></tr>
+          <tr><td><b>RAVDESS</b></td><td class="num">1.440</td><td class="num">24</td><td>Phòng thu chuẩn Bắc Mỹ, sạch nhưng ít mẫu</td></tr>
+          <tr><td><b>CREMA-D</b></td><td class="num">7.442</td><td class="num">91</td><td>Đa dạng độ tuổi/sắc tộc, <b>khuyết lớp <code>surprise</code></b></td></tr>
+          <tr class="best"><td><b>ASVP-ESD</b> (6/13 mã)</td><td class="num">12.227</td><td class="num">131</td><td>Thực tế đa ngôn ngữ, <b>bù <code>surprise</code> 192 → 1.778 mẫu</b></td></tr>
+        </table>
+        <div class="figbox fill"><img class="fig" src="results/eda/audio_train_dist.png" alt="Phân bố dữ liệu giọng nói"></div>
+        <div class="cap">Giữ phân bố tự nhiên (Train 14.457 / Val 3.200 / Test 3.452) và dùng trọng số <code>inv_sqrt</code> khi huấn luyện.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 8 -->
+  <section class="slide" data-sec="2">
+    <div class="tag"><span class="num">2</span>Kỷ luật chống rò rỉ dữ liệu (Zero Data Leakage)</div>
+    <h2>Ba hàng rào ngăn mô hình “nhìn trộm” tập kiểm thử</h2>
+    <div class="grid g3" style="margin-bottom:14px">
+      <div class="card red">
+        <h3>① Speaker-Independent Split</h3>
+        <p class="small">Nếu chia ngẫu nhiên theo file WAV, giọng cùng một diễn viên xuất hiện ở cả Train và Test → mạng học <b>nhận diện người nói</b> thay vì cảm xúc (accuracy ảo &gt; 85%).</p>
+        <p class="xs" style="margin-top:6px;font-weight:700;color:var(--red)">Giải pháp: Chia theo mã <code>speaker_id</code> (seed 42): 172 Train / 36 Val / 38 Test → Giao nhau = ∅.</p>
+      </div>
+      <div class="card orange">
+        <h3>② Khử trùng MD5 &amp; Khóa Test</h3>
+        <p class="small">Khi tổng hợp ảnh từ nhiều nguồn mở, ảnh trùng lặp rất phổ biến (phát hiện <b>1.468 ảnh Val trùng MD5 với Train</b> trong nhánh mở rộng).</p>
+        <p class="xs" style="margin-top:6px;font-weight:700;color:var(--orange)">Giải pháp: Quét băm MD5 toàn bộ pixel/WAV để loại trùng trước khi cố định <code>data/splits/*.csv</code>.</p>
+      </div>
+      <div class="card blue">
+        <h3>③ Thống kê Chuẩn hóa Độc lập</h3>
+        <p class="small">Tính trung bình μ và độ lệch chuẩn σ trên toàn bộ dataset sẽ làm lộ phân bố của Val/Test vào quá trình chuẩn hóa Z-score.</p>
+        <p class="xs" style="margin-top:6px;font-weight:700;color:var(--blue)">Giải pháp: Chỉ quét duy nhất tập <code>train</code> theo từng lô <code>chunk = 1024</code> mẫu, lưu cứng vào checkpoint.</p>
+      </div>
+    </div>
+    <div class="card fill" style="display:flex;flex-direction:column;justify-content:center">
+      <h3>Công thức tính thống kê toàn cục không tràn RAM &amp; phân chia thực tế</h3>
+      <div class="grid g55" style="align-items:center;margin-top:6px">
+        <div class="formula" style="font-size:19px">
+          μ = ¹⁄<sub><i>M</i></sub> Σ<sub><i>i</i>∈Train</sub> (<i>u<sub>i</sub></i> / <i>S</i>), &nbsp;&nbsp;
+          σ = √( max( ¹⁄<sub><i>M</i></sub> Σ (<i>u<sub>i</sub></i> / <i>S</i>)² − μ², 10<sup>−12</sup> ) )
+        </div>
+        <div class="small">
+          <p><span class="pill blue">Face Train</span> <b>μ = 0,45974 · σ = 0,26670</b> (trên 49.000 ảnh 48×48 chia 255)</p>
+          <p style="margin-top:4px"><span class="pill purple">Audio Train</span> <b>μ = −58,32314 dB · σ = 21,02955 dB</b> (trên toàn bộ bin Mel tập train)</p>
+        </div>
+      </div>
+      <div style="display:flex;height:34px;border-radius:9px;overflow:hidden;font-size:13px;font-weight:700;color:#fff;margin-top:12px">
+        <div style="flex:70;background:var(--blue);display:flex;align-items:center;justify-content:center">Audio Train · 172 Speakers (14.457 WAV)</div>
+        <div style="flex:15;background:var(--purple);display:flex;align-items:center;justify-content:center">Val · 36 Spk (3.200)</div>
+        <div style="flex:15;background:var(--orange);display:flex;align-items:center;justify-content:center">Test · 38 Spk (3.452)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 9 -->
+  <section class="slide" data-sec="2">
+    <div class="tag"><span class="num">2</span>Pipeline dữ liệu Nhánh Khuôn mặt (<code>FaceDataset</code>)</div>
+    <h2>Tăng cường hình học &amp; Đặt <code>RandomErasing</code> đúng thứ tự toán học</h2>
+    <div class="grid g55 fill">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="card">
+          <h3>Chuỗi biến đổi 4 bước trên mỗi mẫu ảnh</h3>
+          <ul class="clean small">
+            <li><b>1. Đọc &amp; Cache <code>uint8</code>:</b> Parse chuỗi 2.304 số nguyên thành ma trận xám <code>(48, 48)</code>, lưu cache <code>.npy</code> để lần sau nạp tức thì; dùng <b>1 kênh sáng</b> giúp mô hình tập trung vào cơ mặt thay vì màu da hay nhiệt độ đèn.</li>
+            <li><b>2. Biến đổi hình học (chỉ bật khi <code>train=True</code>):</b> Chia <code>255.0</code> về <code>[0, 1]</code> → <code>RandomHorizontalFlip(p=0.5)</code> → <code>RandomAffine(±10°, dịch ±5%)</code> chống nghiêng đầu và lệch khung bắt mặt.</li>
+            <li><b>3. Chuẩn hóa Z-score:</b> <code>x = (x − 0,4597) / 0,2667</code> đưa phân bố pixel về tâm 0, phương sai 1 (miền khoảng <code>[-1,72, +2,02]</code>).</li>
+            <li><b>4. Nội suy Bilinear lên <code>96×96</code>:</b> thực hiện ngay trên GPU ở đầu hàm <code>forward</code>, tiết kiệm gấp 4 lần dung lượng lưu trữ/truyền tải RAM→VRAM.</li>
+          </ul>
+        </div>
+        <div class="note green">
+          <b>Tinh chỉnh nhỏ nhưng đắt giá:</b> <code>RandomErasing(p=0.25, scale=2%..15%, value=0)</code> được đặt <b>SAU</b> bước Z-score. Nhờ đó, vùng bị xóa mang giá trị <code>0.0</code> tương ứng chính xác với <b>độ xám trung bình μ</b> của tập dữ liệu (không tạo mảng đen gắt giả tạo), buộc mạng kết hợp cả mày, mắt và miệng khi bị kính/tay che khuất.
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="figbox fill"><img class="fig" src="results/eda/face_sample.png" alt="Mẫu ảnh khuôn mặt 48x48"></div>
+        <div class="cap">Mẫu ảnh xám đầu vào: tắt hoàn toàn mọi phép biến đổi ngẫu nhiên ở Val/Test để kết quả đo lặp lại 100%</div>
+        <div class="card blue">
+          <p class="xs"><b>Tương thích đa nền tảng (Windows &amp; Linux Colab):</b> Đóng gói chuỗi biến đổi thành lớp <code>TrainFaceTransform</code> thay vì hàm ẩn danh (closure) để tránh lỗi <code>PicklingError</code> khi chạy đa tiến trình <code>num_workers &gt; 0</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 10 -->
+  <section class="slide" data-sec="2">
+    <div class="tag"><span class="num">2</span>Pipeline dữ liệu Nhánh Giọng nói (<code>AudioDataset</code> &amp; <code>mel.py</code>)</div>
+    <h2>Biến sóng âm 1D thành ảnh phổ Mel 2D &amp; Chống học vẹt bằng SpecAugment</h2>
+    <div class="grid g55 fill">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="card">
+          <h3>Từ sóng âm <code>16 kHz</code> đến lưới <code>128 × 128</code> decibel</h3>
+          <ul class="clean purple small">
+            <li><b>Chuẩn hóa thời lượng ở mức sóng âm:</b> Đưa về mono <code>16.000 Hz</code>, cắt hoặc <b>pad số 0 ở mức sóng âm</b> cho đủ <code>4,0s = 64.000 mẫu</code> (im lặng → <code>-80 dB</code>).</li>
+            <li><b>STFT &amp; Bộ lọc Mel:</b> Cửa sổ <code>n_fft = 2048</code> (~128 ms, đủ phân giải cao độ $F_0$ và formant giọng nói), bước nhảy <code>hop = 512</code> (~32 ms → 126–128 khung thời gian), chiếu lên <b>128 dải tần Mel</b> (chi tiết ở tần trầm–trung như tai người).</li>
+            <li><b>Thang Logarit dB:</b> <code>power_to_db(ref=np.max, top_db=80)</code> đưa toàn bộ năng lượng về miền chuẩn <b><code>[-80, 0] dB</code></b>, chuẩn hóa Z-score với <code>μ = -58,32</code>, <code>σ = 21,03</code>.</li>
+          </ul>
+        </div>
+        <div class="card orange">
+          <h3>SpecAugment mạnh (Lần 2): Xóa dấu vết phòng thu</h3>
+          <p class="small">Áp dụng <code>n_masks = 2</code> lần che dải tần (<code>freq_mask = 24</code> hàng) và che đoạn thời gian (<code>time_mask = 32</code> cột) bằng giá trị <code>0.0</code> (mức năng lượng trung bình). Mạng không thể học vẹt tạp âm nền cố định của từng bộ dữ liệu mà phải học <b>đường nét ngữ điệu tổng thể</b>.</p>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="figbox fill"><img class="fig" src="results/eda/audio_mel_sample.png" alt="Mẫu phổ Mel-Spectrogram 128x128"></div>
+        <div class="cap">Phổ Mel-Spectrogram 128×128: trục dọc là 128 dải tần Mel, trục ngang là tiến trình 4 giây</div>
+        <div class="note red">
+          <b>Bẫy pad sai tầng đã khắc phục:</b> Trong script demo cũ, việc pad <code>0.0</code> ở <b>sau</b> bước tính Mel vô tình chèn cột <code>0 dB</code> (= <b>cường độ âm thanh cực đại!</b>) vào cuối câu nói. Đưa pad về tầng sóng âm sửa triệt để lỗi này.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 11 -->
+  <section class="slide" data-sec="2">
+    <div class="tag"><span class="num">2</span>Case Study Kỹ thuật (Quyết định D-19)</div>
+    <h2>“Silent Bug” lệch 18,7 dB: Khi code không báo lỗi nhưng mô hình suy giảm âm thầm</h2>
+    <div class="grid g2" style="margin-bottom:12px">
+      <div class="card red">
+        <h3>❌ Trước chuẩn hóa: 3 quy ước Mel xung đột nhau</h3>
+        <pre class="mono" style="font-size:13px;background:#fff;padding:8px 10px;border-radius:8px;border:1px solid #f5c6c1"># realtime_app.py (cũ) dùng torchaudio:
+MelSpectrogram(n_fft=1024) + AmplitudeToDB(top_db=80)
+# ref mặc định = 1.0 (KHÔNG phải max!) → max = +18 dB</pre>
+        <p class="small" style="margin-top:7px">Đưa phổ <code>[-62, +18] dB</code> vào checkpoint vốn học trên <code>[-80, 0] dB</code> làm lệch trung bình <b>18,7 dB</b> (cực đại <b>66 dB</b>) → Z-score bị đẩy lệch gần 1 độ lệch chuẩn, dự đoán realtime sai lệch mà không hề văng Exception!</p>
+      </div>
+      <div class="card green">
+        <h3>✅ Sau chuẩn hóa: 1 nguồn sự thật duy nhất <code>src/data/mel.py</code></h3>
+        <pre class="mono" style="font-size:13px;background:#fff;padding:8px 10px;border-radius:8px;border:1px solid #c3e6cf"># Canonical cho toàn bộ 8 đường Python &amp; Web TypeScript:
+S = librosa.feature.melspectrogram(y, sr=16000, n_fft=2048, hop_length=512, n_mels=128)
+mel_db = librosa.power_to_db(S, ref=np.max, top_db=80.0) # ∈ [-80, 0] dB</pre>
+        <p class="small" style="margin-top:7px">Xóa toàn bộ <code>torchaudio</code>, đồng bộ cả <code>build_mel_cache.py</code> (từng dùng nhầm <code>n_fft=1024</code>) và khóa chặt bằng 12 unit tests tự động.</p>
+      </div>
+    </div>
+    <div class="grid g55 fill">
+      <div class="card">
+        <h3 style="font-size:15.5px">Đối chiếu miền giá trị dB đo trực tiếp trên cùng mẫu thoại chuẩn</h3>
+        <svg id="melBugSvg" viewBox="0 0 600 185" width="100%"></svg>
+      </div>
+      <div class="card blue" style="display:flex;flex-direction:column;justify-content:center">
+        <h3>Kiểm chứng độ khớp toán học tuyệt đối</h3>
+        <table class="t" style="font-size:13px;margin-top:4px">
+          <tr><th>Đường xử lý đối chiếu với Checkpoint gốc</th><th class="num">Sai số cực đại</th></tr>
+          <tr><td><code>src/data/mel.py::wav_sang_mel_128</code></td><td class="num"><b>0,000000 dB</b></td></tr>
+          <tr><td><code>src/demo/realtime_app.py</code> (sau sửa)</td><td class="num"><b>0,000000 dB</b></td></tr>
+          <tr><td>Web Client <code>melSpectrogram128.ts</code></td><td class="num"><b>0,000000 dB</b></td></tr>
+        </table>
+        <p class="xs muted" style="margin-top:8px">Bài học lớn: Trong hệ thống ML triển khai thực tế, <b>Feature Parity (đồng nhất đặc trưng Train ↔ Serving)</b> quan trọng ngang kiến trúc mạng.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SECTION 3: TỐI ƯU HÓA ================= -->
+  <section class="slide divider" data-sec="3">
+    <div class="big">03</div>
+    <h1>Tối ưu hóa Mô hình, Huấn luyện &amp; Hệ thống</h1>
+    <p>Kiến trúc không gian · Hàm mất mát hiệu chỉnh xác suất · Trung bình nhân Late Fusion · Tối ưu I/O &amp; GPU T4</p>
+  </section>
+
+  <!-- Slide 13 -->
+  <section class="slide" data-sec="3">
+    <div class="tag"><span class="num">3</span>Tối ưu Kiến trúc Mạng (<code>architectures.py</code>)</div>
+    <h2>Phá bỏ “Nút thắt cổ chai không gian” 48→96 &amp; Cân đối dung lượng tham số</h2>
+    <div class="grid g2 fill">
+      <div class="card" style="border-top:4px solid var(--blue);display:flex;flex-direction:column;gap:8px">
+        <h3>FaceCNN: ResNet-18 1 kênh (11.173.831 tham số)</h3>
+        <p class="small">ResNet-18 giảm kích thước không gian tổng cộng <b>2⁵ = 32 lần</b>. Ở Lần 1 (giữ nguyên <code>48×48</code>), bản đồ đặc trưng bị ép quá nhỏ khiến vi biểu cảm ở khóe mắt, chân mày bị trộn lẫn:</p>
+        <div class="xs muted" style="margin-top:2px">Lần 1 (<code>input_size = 48</code>):</div>
+        <div class="fmap-row">
+          <div class="fmap-box">48×48<small>Input</small></div><span>›</span>
+          <div class="fmap-box">12×12<small>MaxPool</small></div><span>›</span>
+          <div class="fmap-box">6×6<small>Layer 2</small></div><span>›</span>
+          <div class="fmap-box">3×3<small>Layer 3</small></div><span>›</span>
+          <div class="fmap-box bad">2×2<small>Layer 4 (vụn!)</small></div>
+        </div>
+        <div class="xs muted" style="margin-top:2px">Lần 2 &amp; Hiện hành (nội suy Bilinear <code>input_size = 96</code>):</div>
+        <div class="fmap-row">
+          <div class="fmap-box">96×96<small>Bilinear</small></div><span>›</span>
+          <div class="fmap-box">24×24<small>MaxPool</small></div><span>›</span>
+          <div class="fmap-box">12×12<small>Layer 2</small></div><span>›</span>
+          <div class="fmap-box">6×6<small>Layer 3</small></div><span>›</span>
+          <div class="fmap-box good">3×3<small>Layer 4 (chuẩn!)</small></div>
+        </div>
+        <div class="note blue" style="margin-top:auto">
+          <b> Tận dụng tri thức ImageNet cho ảnh xám:</b> Tầng <code>conv1</code> (1 kênh) được khởi tạo bằng <b>trung bình cộng trọng số 3 kênh RGB</b>:
+          <code>W_gray = (W_R + W_G + W_B) / 3</code>, giữ trọn bộ lọc dò cạnh sắc nét ngay từ epoch đầu.
+        </div>
+      </div>
+      <div class="card" style="border-top:4px solid var(--purple);display:flex;flex-direction:column;gap:10px">
+        <h3>AudioCNN: VGG-style 4 khối (1.206.439 tham số)</h3>
+        <div class="fmap-row">
+          <div class="fmap-box">1×128²<small>Mel dB</small></div><span>›</span>
+          <div class="fmap-box">32×64²<small>Khối 1</small></div><span>›</span>
+          <div class="fmap-box">64×32²<small>Khối 2</small></div><span>›</span>
+          <div class="fmap-box">128×16²<small>Khối 3</small></div><span>›</span>
+          <div class="fmap-box good">256×8²<small>Khối 4 → GAP</small></div>
+        </div>
+        <ul class="clean purple small">
+          <li>Mỗi khối ghép <b>2 lớp <code>Conv3×3 + BN + ReLU</code> nối tiếp</b> rồi mới <code>MaxPool(2×2)</code>: đạt trường tiếp nhận hiệu dụng <code>5×5</code> với ít tham số hơn và phi tuyến sâu hơn.</li>
+          <li><code>AdaptiveAvgPool2d(1)</code> gom lưới <code>8×8</code> thành vector âm học 256 chiều, đi qua 2 tầng <code>Dropout(0.45)</code> chống quá khớp mạnh.</li>
+          <li><b>Tại sao chỉ 1,21M tham số?</b> Với 14.457 mẫu train âm thanh (nhỏ hơn nhánh mặt 3,4 lần), kiến trúc 1,21M nhẹ gấp ~10 lần ResNet-18 giúp <b>học từ đầu (scratch) không bị overfit</b> và chỉ nặng <b>5,87 MB</b> khi xuất ONNX.</li>
+        </ul>
+        <div class="note" style="margin-top:auto">
+          Hỗ trợ mở rộng linh hoạt qua <code>build_model(variant=...)</code> (<code>resnet50_gray</code>, <code>efficientnet_b0</code>, <code>vit_small</code>, <code>bilstm_mel</code>, <code>wav2vec2</code>) cho pha nghiên cứu so sánh.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 14 -->
+  <section class="slide" data-sec="3">
+    <div class="tag"><span class="num">3</span>Tối ưu Hàm mất mát &amp; Động học Huấn luyện (<code>trainer.py</code>)</div>
+    <h2>Bốn kỹ thuật phối hợp để hội tụ êm và hiệu chỉnh xác suất chuẩn</h2>
+    <div class="grid g2" style="margin-bottom:12px">
+      <div class="card blue">
+        <h3>① Trọng số lớp <code>inv_sqrt</code> + Label Smoothing (ε = 0,1)</h3>
+        <div class="formula" style="font-size:17.5px;margin:5px 0 8px">
+          <i>w̃<sub>c</sub></i> = √(<i>N</i> / (<i>K·n<sub>c</sub></i>)), &nbsp;&nbsp;
+          ℓ(<i>z, y</i>) = −(1−ε)<i>w<sub>y</sub></i> log <i>p<sub>y</sub></i> − (ε/<i>K</i>) Σ<sub><i>c</i></sub> <i>w<sub>c</sub></i> log <i>p<sub>c</sub></i>
+        </div>
+        <p class="small"><code>inv_sqrt</code> nâng ưu tiên lớp hiếm (như <code>disgust</code>, <code>surprise</code>) mà <b>không làm nổ phương sai gradient</b> như nghịch đảo tuyến tính <code>1/n_c</code>. Làm mượt nhãn <code>ε = 0,1</code> giữ xác suất lớp đúng quanh ~0,91 thay vì đẩy cực đoan về 1,0 — <b>chìa khóa sống còn cho Late Fusion</b>.</p>
+      </div>
+      <div class="card purple">
+        <h3>② Tách nhóm <code>AdamW</code> + Cắt chuẩn Gradient</h3>
+        <ul class="clean purple small">
+          <li><b>Phân tách tham số:</b> Chỉ áp <code>weight_decay</code> λ lên ma trận trọng số <code>Conv2d/Linear</code> (<code>ndim &gt; 1</code>); đặt <b><code>weight_decay = 0.0</code></b> cho <code>bias</code> và γ, β của <code>BatchNorm2d</code> để không làm co méo mặt chuẩn hóa.</li>
+          <li><b>Unscale &amp; Clipping:</b> Khi chạy AMP FP16, gọi <code>scaler.unscale_(opt)</code> về biên độ thực rồi khóa chuẩn Euclid <b><code>‖g‖₂ ≤ 1,0</code></b>, ngăn các mẫu nhiễu gắt đẩy trọng số văng khỏi đáy hội tụ.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="grid g55 fill">
+      <div class="card">
+        <h3 style="font-size:15.5px">③ Lịch tốc độ học: Linear Warmup (3 epoch) + Cosine Annealing</h3>
+        <svg id="lrSvg" viewBox="0 0 580 165" width="100%"></svg>
+      </div>
+      <div class="card green" style="display:flex;flex-direction:column;justify-content:center">
+        <h3>④ Vì sao Warmup + Cosine vượt trội StepLR?</h3>
+        <ul class="clean green small">
+          <li><b>3 epoch đầu tăng tuyến tính:</b> Ở đầu quá trình fine-tune ResNet-18, tầng phân loại <code>fc</code> mới khởi tạo ngẫu nhiên tạo gradient rất lớn (<code>grad_norm = 14,2 → 18,6</code> ở epoch 1!). Warmup giữ LR nhỏ để không phá hỏng bộ lọc ImageNet.</li>
+          <li><b>Hạ êm theo hàm Cosin về <code>0,01·η₀</code>:</b> Tránh các cú sụt gãy đột ngột, giúp mạng tinh chỉnh sâu vào hố cực tiểu rộng và tổng quát hóa tốt hơn.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 15 -->
+  <section class="slide" data-sec="3">
+    <div class="tag"><span class="num">3</span>Nhật ký Tối ưu Thực nghiệm (Lần 1 → Lần 2 → Hiện hành)</div>
+    <h2>Chẩn đoán Overfitting từ đường cong Loss &amp; Cách kìm hãm thành công</h2>
+    <div class="grid g55 fill">
+      <div class="card" style="display:flex;flex-direction:column">
+        <h3 style="font-size:15.5px">Đường cong Train Acc vs Val Acc thực tế Nhánh Mặt (từ <code>epochs.csv</code>)</h3>
+        <div class="fill center"><svg id="overfitSvg" viewBox="0 0 590 250" width="100%"></svg></div>
+        <p class="xs muted">Lần 1 (nét đứt đỏ): <code>train_acc</code> vọt lên <b>95,35%</b> nhưng <code>val_acc</code> kẹt ở 66,04% (<code>val_loss</code> phình lên 1,18). Lần 2 (xanh đậm): kìm overfit, vượt đỉnh ngay ở <b>epoch 21</b>.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <table class="t" style="font-size:13px">
+          <tr><th>Tham số can thiệp</th><th>Lần 1 (<code>1115</code>)</th><th>Lần 2 (<code>1117</code>)</th><th>Hiện hành (<code>1202</code>)</th></tr>
+          <tr><td><code>input_size</code> (Mặt)</td><td>48×48</td><td><b>96×96</b> ⬆️</td><td><b>96×96</b> (70k cân bằng)</td></tr>
+          <tr><td><code>dropout</code> (Mặt / Tiếng)</td><td>0,20 / 0,30</td><td><b>0,40 / 0,45</b> ⬆️</td><td><b>0,35 / 0,45</b></td></tr>
+          <tr><td><code>weight_decay</code> λ</td><td>1e-4</td><td><b>1e-3 (×10)</b> ⬆️</td><td>5e-4 / 1e-3</td></tr>
+          <tr><td><code>lr</code> η₀ (Mặt)</td><td>1e-3 (quá lớn)</td><td><b>5e-4</b> ⬇️</td><td><b>1e-4</b> (fine-tune)</td></tr>
+          <tr><td>SpecAugment (F / T)</td><td>16 / 24</td><td><b>24 / 32</b> ⬆️</td><td><b>24 / 32</b></td></tr>
+          <tr><td><b>Test NLL Loss (Mặt)</b></td><td>1,1387</td><td><b>0,9517</b> (-16,4%)</td><td><b>0,9753</b></td></tr>
+          <tr class="best"><td><b>Test Acc (Mặt / Tiếng)</b></td><td>67,32% / 62,81%</td><td>70,10% / <b>64,80%</b></td><td><b>71,21%</b> / <b>64,80%</b></td></tr>
+        </table>
+        <div class="note green">
+          <b>Hiệu ứng kép của việc giảm NLL Loss:</b> Không chỉ tăng Accuracy từng nhánh (+3,89% ở Mặt, +2,00% ở Tiếng), việc giảm sâu NLL Loss đồng nghĩa <b>xác suất dự đoán được hiệu chỉnh (calibrated) tốt hơn hẳn</b>, mở đường cho bước đột phá khi ghép hai nhánh.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 16: INTERACTIVE FUSION SIMULATOR -->
+  <section class="slide" data-sec="3">
+    <div class="tag"><span class="num">3</span>Tối ưu Hợp nhất Đa phương thức · Mô phỏng tương tác</div>
+    <h2 style="margin-bottom:8px">Tại sao Trung bình nhân (<code>Geometric</code>) thắng áp đảo Trung bình cộng?</h2>
+    <div class="controls" style="margin-bottom:8px">
+      <label>Trọng số mặt <b>w<sub>face</sub> = <span id="wVal">0.50</span></b> <input type="range" id="wRange" min="0" max="1" step="0.1" value="0.5"></label>
+      <span>Cơ chế:</span>
+      <button type="button" class="btn-chip active" id="btnGeom">Geometric (Product of Experts)</button>
+      <button type="button" class="btn-chip" id="btnArith">Arithmetic (Trung bình cộng)</button>
+      <span>Kịch bản thử:</span>
+      <select id="simScenario">
+        <option value="0">1. Tiếng tự tin sai (0,80), Mặt phủ quyết (0,10)</option>
+        <option value="1">2. Cười xã giao: Mặt đoán Vui, Tiếng nghe ra Buồn</option>
+        <option value="2">3. Cả hai nhánh phân vân nhưng đồng thuận lớp Đúng</option>
+      </select>
+    </div>
+    <div class="grid g55 fill">
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <h3 style="font-size:15.5px" id="simTitle">Mô phỏng cơ chế “Đồng thuận &amp; Phủ quyết” (Veto Effect)</h3>
+          <div id="simBars" style="margin-top:8px"></div>
+        </div>
+        <div class="note blue" id="simVerdict" style="margin-top:8px"></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column">
+        <h3 style="font-size:15.5px">Đường cong độ nhạy <code>w_face</code> thực tế (20 seeds trên Tập Test)</h3>
+        <div class="fill center"><svg id="fusionCurveSvg" viewBox="0 0 500 215" width="100%"></svg></div>
+        <p class="xs muted">Đường xanh lá: <b>Geometric hiện hành đạt đỉnh 82,92% ± 0,47%</b> tại <code>w_face = 0,5</code> (chọn trên Val = 83,78%), vượt nhánh đơn tốt nhất <b>+11,18 điểm</b> và vượt Arithmetic Lần 1 (75,09%) <b>+7,83 điểm</b>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 17 -->
+  <section class="slide" data-sec="3">
+    <div class="tag"><span class="num">3</span>Tối ưu Công suất Dữ liệu &amp; Phần cứng GPU T4 (<code>colab_perf.py</code>)</div>
+    <h2>Tăng tốc 550× ở Data Pipeline &amp; Khai thác tối đa Tensor Core FP16</h2>
+    <div class="grid g2 fill">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="card orange">
+          <h3>🚀 1. Giải phóng Nút thắt I/O &amp; CPU (Quan trọng nhất!)</h3>
+          <table class="t" style="font-size:13px;margin-top:4px">
+            <tr><th>Phương thức nạp dữ liệu âm thanh</th><th class="num">Thời gian / mẫu</th><th class="num">70k mẫu / epoch</th></tr>
+            <tr><td>Đọc WAV + <code>librosa</code> tính lại mỗi epoch</td><td class="num">~576 ms</td><td class="num" style="color:var(--red);font-weight:700">~12,0 giờ</td></tr>
+            <tr class="best"><td>Đọc Mel <code>.npy</code> (<code>float16</code>) đã cache sẵn</td><td class="num"><b>~1,1 ms</b></td><td class="num"><b>~1,3 phút (×550)</b></td></tr>
+          </table>
+          <ul class="clean orange small" style="margin-top:8px">
+            <li>Dùng <code>soundfile</code> thay <code>librosa.load</code> khi tiền xử lý: nhanh gấp <b>~90 lần</b> (4 ms vs 373 ms/file).</li>
+            <li><b>Khớp <code>num_workers</code> theo vCPU thật:</b> Colab chỉ có <b>2 vCPU</b>; đặt <code>num_workers=4</code> theo thói quen gây tranh chấp CPU làm chậm ngược → tự động gán <code>max(1, vCPU - 1)</code>.</li>
+            <li>Bật <code>persistent_workers=True</code> + <code>prefetch_factor=4</code> + <code>pin_memory=True</code>: tiết kiệm ~1 giờ khởi tạo lại tiến trình qua 600 epoch tuning.</li>
+          </ul>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="card blue">
+          <h3>⚡ 2. Khai thác băng thông bộ nhớ &amp; GPU Turing T4 (16 GB)</h3>
+          <ul class="clean small">
+            <li><b><code>channels_last</code> (NHWC) — tối ưu hay bị bỏ sót nhất:</b> Tensor Core FP16 của NVIDIA yêu cầu bộ nhớ kiểu <code>NHWC</code>. Chuyển cả <code>model</code> lẫn <code>input</code> sang <code>channels_last</code> tránh chuyển đổi ngầm ở mỗi lớp Conv → <b>+10–30% tốc độ CNN</b>.</li>
+            <li><b><code>AMP FP16</code> + <code>TF32 matmul</code> + <code>cudnn.benchmark=True</code>:</b> Tăng tốc nhân ma trận và tự dò thuật toán tích chập Winograd/FFT nhanh nhất (+15–25%).</li>
+            <li><b>Tự động dò <code>batch_size</code> trước khi train:</b> Chạy thử vài vòng forward/backward thật tăng dần và dừng an toàn trước ngưỡng tràn VRAM (OOM).</li>
+          </ul>
+        </div>
+        <div class="note red">
+          <b>Quyết định chiến lược với <code>torch.compile</code>:</b> <b>TẮT</b> khi chạy Random Search 30 trials (vì biên dịch tốn ~2 phút/trial → lỗ mất 60 phút!), và <b>CHỈ BẬT</b> ở lần Train Final 40 epoch kèm cơ chế <code>try/except</code> fallback an toàn.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 18 -->
+  <section class="slide" data-sec="3">
+    <div class="tag"><span class="num">3</span>Tối ưu Siêu tham số có Hệ thống &amp; Suy luận Thời gian thực</div>
+    <h2>Từ Random Search không gian 5⁵ đến Chạy 60 FPS trực tiếp trên Trình duyệt</h2>
+    <div class="grid g2 fill">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        <h3>🎯 Kiến trúc Khối Tuning (<code>tuner.py</code> &amp; <code>variant_search.py</code>)</h3>
+        <p class="small">Không gian tìm kiếm <b>5 siêu tham số × 5 giá trị = 3.125 tổ hợp</b> (Grid Search là bất khả thi). Thiết kế quy trình 4 chặng chuẩn học thuật:</p>
+        <ul class="clean small">
+          <li><b>Chặng 1 — Baseline:</b> Train cấu hình mặc định (40 epoch, patience 10) làm mốc đối chứng.</li>
+          <li><b>Chặng 2 — Random Search (30 trial Mặt / 20 trial Tiếng × 20 epoch):</b> Quét <code>lr</code>, <code>weight_decay</code>, <code>dropout</code>, <code>label_smoothing</code>, <code>class_weight_power</code> / <code>spec_augment_prob</code>. Lưu <code>trials.csv</code> ngay sau mỗi trial (hỗ trợ <code>--resume-trials</code> nếu Colab ngắt).</li>
+          <li><b>Chặng 3 — Variant Search:</b> Đọ nhanh các backbone với cấu hình thắng, mọi lựa chọn chỉ dựa trên <b><code>val_f1_macro</code></b>.</li>
+          <li><b>Chặng 4 — Final Train &amp; Report:</b> Huấn luyện 40 epoch cấu hình thắng, xuất 10 biểu đồ phân tích độ nhạy siêu tham số offline.</li>
+        </ul>
+      </div>
+      <div class="card dark" style="display:flex;flex-direction:column;gap:9px">
+        <h3 style="color:#9cc0e3">🌐 Tối ưu Suy luận Client-Side (ONNX + MediaPipe + EMA)</h3>
+        <ul class="clean green small">
+          <li><b>BatchNorm Folding sang ONNX (Opset 13):</b> Gộp toán học <code>Conv2d + BatchNorm2d</code> thành 1 phép tính duy nhất → <code>face_cnn.onnx</code> (44,1 MB) &amp; <code>audio_cnn.onnx</code> (5,87 MB) chạy bằng WebAssembly/WebGPU ngay trên máy người dùng.</li>
+          <li><b>Tách luồng chống giật khung hình:</b> Camera + MediaPipe 478 điểm chạy ở luồng UI 60 FPS; trích xuất phổ Slaney Mel 4,0s + McLeod Pitch $F_0$ chạy ngầm trong <b>Web Worker</b> riêng.</li>
+          <li><b>Chống nhấp nháy dự đoán bằng EMA (α = 0,6):</b><br>
+            <span class="mono" style="color:#fbbf24">p̄_t = 0,6 · p̄_{t-1} + 0,4 · p_fused,t</span></li>
+          <li><b>Chuyển chế độ thông minh theo ngưỡng năng lượng:</b> Khi <code>RMS ≤ 0,005</code> (người dùng im lặng) → tự chuyển <code>FACE-ONLY</code>; khi khuất mặt &gt; 1,0s → tự chuyển <code>AUDIO-ONLY</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SECTION 4: KẾT QUẢ & HẠN CHẾ ================= -->
+  <section class="slide divider" data-sec="4">
+    <div class="big">04</div>
+    <h1>Kết quả Thực nghiệm, Chẩn đoán lỗi &amp; Hạn chế</h1>
+    <p>Hiệu năng tổng hợp · Bù trừ đa phương thức theo từng lớp · Giải phẫu Domain Shift âm thanh</p>
+  </section>
+
+  <!-- Slide 20 -->
+  <section class="slide" data-sec="4">
+    <div class="tag"><span class="num">4</span>Tổng hợp Kết quả Thực nghiệm</div>
+    <h2>Late Fusion đạt 82,92% Accuracy, kéo các lớp khó tăng +14 đến +16 điểm F1</h2>
+    <div class="grid g2 fill">
+      <div class="card">
+        <h3>So sánh tiến trình cải tiến trên Tập Test (Accuracy %)</h3>
+        <div class="hbars" id="chartSummary"></div>
+        <div class="grid g3" style="gap:8px;margin-top:12px">
+          <div class="card kpi blue"><div class="v" style="font-size:25px;color:var(--blue)">71,21%</div><div class="l">FaceCNN độc lập (10,5k mẫu)</div></div>
+          <div class="card kpi purple"><div class="v" style="font-size:25px;color:var(--purple)">64,80%</div><div class="l">AudioCNN độc lập (3.151 mẫu)</div></div>
+          <div class="card kpi green"><div class="v" style="font-size:25px;color:var(--green)">82,92%</div><div class="l">Geometric Fusion (F1: 82,58%)</div></div>
+        </div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column">
+        <h3>F1-Score từng lớp: Sự bù trừ hoàn hảo giữa Mặt và Tiếng</h3>
+        <div class="fill center"><svg id="perClassSvg" viewBox="0 0 540 235" width="100%"></svg></div>
+        <p class="xs muted"><b>Mặt</b> dẫn đầu ở khẩu hình rõ (<code>happy</code> 87,7%, <code>surprise</code> 83,2%, <code>disgust</code> 76,9%); <b>Tiếng</b> nhỉnh hơn ở <code>angry</code> (69,0% vs 67,5%). Khi <b>Fusion</b>, mọi lớp đều vượt <b>75,6%–90,8%</b>, tăng mạnh nhất ở <code>sad</code> (+16,5%), <code>fear</code> (+15,2%) và <code>angry</code> (+14,1%).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 21 -->
+  <section class="slide" data-sec="4">
+    <div class="tag"><span class="num">4</span>Phân tích Ma trận Nhầm lẫn trên Tập Test</div>
+    <h2>Nhìn sâu vào nơi từng nhánh đơn lẻ hay mắc lỗi</h2>
+    <div class="grid g2 fill">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="figbox fill"><img class="fig" src="results/runs/20261202-055803/confusion_test.png" alt="Confusion Matrix Nhánh Khuôn Mặt (Test n=10.500)"></div>
+        <div class="cap"><b>FaceCNN Test (n = 10.500, cân bằng 1.500/lớp):</b> Rất sắc nét ở <code>happy</code> (Recall 90,7%), <code>surprise</code> (84,0%) và Precision <code>disgust</code> đạt tới <b>97,8%</b>; nhầm lẫn chủ yếu giữa bộ ba <code>sad ↔ neutral ↔ fear</code>.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="figbox fill"><img class="fig" src="results/runs/20261117-063812/confusion_test.png" alt="Confusion Matrix Nhánh Giọng Nói (Test n=3.151)"></div>
+        <div class="cap"><b>AudioCNN Test (n = 3.151, 38 speakers mới):</b> Bắt rất tốt cường độ cao của <code>angry</code> (Recall 72,5%) và <code>happy</code> (72,5%); nhầm lẫn giữa các giọng trầm năng lượng thấp (<code>sad ↔ neutral</code>) hoặc cao độ gắt (<code>angry ↔ fear</code>).</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 22 -->
+  <section class="slide" data-sec="4">
+    <div class="tag"><span class="num">4</span>Chẩn đoán Nút thắt Nhánh Tiếng (Diagnostic Analysis)</div>
+    <h2>Vì sao Audio dừng ở 64,80%? Thủ phạm là Domain Shift giữa 3 phòng thu</h2>
+    <div class="grid g55 fill">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div class="card">
+          <h3>Phân tách hiệu năng Test theo từng nguồn thu âm (<code>by_source</code>)</h3>
+          <table class="t" style="font-size:13.5px;margin-top:4px">
+            <tr><th>Nguồn dữ liệu</th><th class="num">Mẫu Test</th><th class="num">Acc Lần 1</th><th class="num">Acc Lần 2</th><th>Chẩn đoán đặc tính tín hiệu</th></tr>
+            <tr class="best"><td><b>ASVP-ESD</b></td><td class="num">1.563</td><td class="num">66,41%</td><td class="num"><b>70,57%</b></td><td>Đạt ngưỡng ≥ 70%! Chiếm ~50% tập Test</td></tr>
+            <tr class="warn"><td><b>CREMA-D</b></td><td class="num">1.468</td><td class="num">58,72%</td><td class="num"><b>59,26%</b></td><td>Thu studio diễn xuất, khuyết lớp <code>surprise</code></td></tr>
+            <tr><td><b>RAVDESS</b></td><td class="num">120</td><td class="num">65,83%</td><td class="num">57,50%</td><td>Mẫu test quá nhỏ (~17 mẫu/lớp), phương sai lớn</td></tr>
+          </table>
+        </div>
+        <div class="figbox fill"><img class="fig" src="results/runs/20261117-063812/plots/update_ratio_heatmap.png" alt="Heatmap tỷ lệ cập nhật trọng số AudioCNN"></div>
+        <div class="cap">Heatmap <code>update_ratio</code> theo từng tầng: chứng minh không có tầng chết, nhưng 19/28 tensor giảm mạnh cập nhật ở cuối chu kỳ Cosine</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="note blue">
+          <b>Bằng chứng bác bỏ giả thuyết “lỗi mô hình / chết lớp”:</b><br>
+          F1 cả 7 lớp trên Test trải rất đều từ <b>0,589 đến 0,704</b>. Chênh lệch <b>13,07 điểm</b> giữa ASVP-ESD (70,57%) và RAVDESS/CREMA-D khẳng định nút thắt là <b>lệch miền âm học (acoustic domain shift)</b> giữa các micro và chuẩn hậu kỳ khác nhau.
+        </div>
+        <div class="card green" style="flex:1">
+          <h3>Lộ trình tối ưu tiếp theo (xếp theo Chi phí / Hiệu quả)</h3>
+          <ul class="clean green small">
+            <li><b>1. Augmentation mô phỏng kênh thu (Rẻ &amp; Trực diện nhất):</b> Thêm biến thiên âm lượng (gain), nhiễu nền SNR ngẫu nhiên, dịch nhẹ cao độ (pitch shift) và tốc độ nói trên sóng âm trước khi tính Mel.</li>
+            <li><b>2. Kéo dài chu kỳ học:</b> Tăng lên 100 epoch hoặc dùng <code>OneCycleLR</code> với <code>min_lr_ratio = 0,05</code> để thoát vùng phẳng cuối epoch 56.</li>
+            <li><b>3. Tăng <code>label_smoothing</code> lên 0,15–0,20:</b> Kìm hiện tượng dự đoán quá rộng (<code>precision &lt; recall</code> ở <code>disgust</code>).</li>
+            <li><b>4. Fine-tune <code>Wav2Vec2</code></b> (đã tích hợp sẵn <code>mode='waveform'</code> trong code) khi có GPU VRAM lớn.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 23 -->
+  <section class="slide" data-sec="4">
+    <div class="tag"><span class="num">4</span>Ưu điểm, Hạn chế &amp; Kỷ luật Kỹ thuật Phần mềm ML</div>
+    <h2>Đánh giá khách quan toàn hệ thống &amp; Chống tái phát lỗi</h2>
+    <div class="grid g2 fill">
+      <div class="card green">
+        <h3>✅ Điểm mạnh &amp; Giá trị Kỹ thuật đạt được</h3>
+        <ul class="clean green small">
+          <li><b>Kiến trúc tinh gọn, thực dụng:</b> Tổng 12,38M tham số, xuất ONNX chạy trực tiếp 60 FPS trên trình duyệt không tốn chi phí GPU server.</li>
+          <li><b>Quy trình dữ liệu sạch &amp; nghiêm ngặt:</b> Cách ly 100% người nói, tái cân bằng mặt 70k mẫu, đồng nhất tuyệt đối hàm tính Mel (<code>0,000000 dB</code> diff) giữa Python và TypeScript.</li>
+          <li><b>Tối ưu hóa có định lượng rõ ràng:</b> Giải quyết bài toán nén không gian 48→96, kìm overfitting giảm 16,4% NLL Loss, tăng tốc nạp dữ liệu 550× trên Colab T4.</li>
+          <li><b>Kiểm thử tự động chặt chẽ (D-18, D-21):</b> Đồng bộ 100% <code>configs/*.yaml ↔ best.pt</code> (<code>missing=0, unexpected=0</code>), vượt qua <b>82 unit tests</b> và kiểm thử E2E trên 4 khung hình thiết bị.</li>
+        </ul>
+      </div>
+      <div class="card red">
+        <h3>⚠️ Hạn chế trung thực khi báo cáo học thuật</h3>
+        <ul class="clean red small">
+          <li><b>Ghép cặp đánh giá giả lập (<code>PAIRING_NOTE</code>):</b> Do tập ảnh mặt và tập giọng nói đến từ các corpus độc lập (không quay cùng một người trong cùng một khoảnh khắc), lỗi của hai nhánh trên tập Test mang tính <b>độc lập thống kê</b>. Ngoài đời thực, khi một người biểu đạt mơ hồ ở cả mặt lẫn giọng, độ tăng của Fusion sẽ khiêm tốn hơn mức +11,18 điểm trong phòng thí nghiệm.</li>
+          <li><b>Domain Shift âm thanh đa nguồn:</b> Độ chính xác trên giọng diễn xuất kịch bản (CREMA-D) còn thấp hơn giọng tự nhiên (ASVP-ESD) ~11 điểm.</li>
+          <li><b>Giới hạn không gian cảm xúc rời rạc:</b> Chỉ phân loại 7 cảm xúc cơ bản trên 1 khuôn mặt chính; chưa mô hình hóa cảm xúc liên tục (Valence–Arousal) hay hội thoại nhiều người.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SECTION 5: CÂU HỎI THẢO LUẬN ================= -->
+  <section class="slide divider" data-sec="5">
+    <div class="big">05</div>
+    <h1>Câu hỏi Thảo luận &amp; Phản biện</h1>
+    <p>Ba câu hỏi xoáy sâu vào bản chất toán học &amp; thiết kế tối ưu, kèm kết quả kiểm chứng</p>
+  </section>
+
+  <!-- Slide 25 -->
+  <section class="slide" data-sec="5">
+    <div class="tag"><span class="num">5</span>Câu hỏi phản biện 1</div>
+    <div class="q"><span>Q1.</span> Nội suy ảnh xám 48×48 lên 96×96 bằng Bilinear không hề thêm thông tin tần số cao mới. Tại sao độ chính xác lại tăng mạnh?</div>
+    <button class="reveal-btn" data-target="a1">Xem phân tích toán học &amp; thực nghiệm</button>
+    <div class="reveal grid g2 fill" id="a1" style="gap:16px">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h3>Ba lý do từ cấu trúc tích chập của ResNet-18</h3>
+        <ul class="clean small">
+          <li><b>1. Khớp bước nhảy của bộ lọc Pretrained ImageNet:</b> Tầng đầu <code>conv1</code> dùng kernel <code>7×7, stride=2</code> thiết kế cho ảnh <code>224×224</code>. Trên ảnh <code>48×48</code>, một bước nhảy 7 pixel nuốt trọn cả con mắt hoặc chân mày! Phóng lên <code>96×96</code> đưa tỷ lệ chi tiết khuôn mặt khớp lại với kích thước bộ lọc đã học trên ImageNet.</li>
+          <li><b>2. Ngăn sụp đổ không gian trước Global Average Pooling:</b> Với <code>48×48</code>, đầu ra <code>layer4</code> chỉ còn <code>2×2</code> (4 vị trí). Với <code>96×96</code>, <code>layer4</code> giữ được lưới <b><code>3×3</code> (9 vùng không gian: trên–giữa–dưới × trái–giữa–phải)</b>, tách bạch vùng trán/mày với vùng miệng/cằm trước khi gộp.</li>
+          <li><b>3. Giữ nguyên chi phí lưu trữ đĩa:</b> Chỉ nội suy trên GPU theo từng batch nên không tốn gấp 4 lần dung lượng RAM/SSD.</li>
+        </ul>
+      </div>
+      <div class="card blue" style="display:flex;flex-direction:column;justify-content:center;gap:10px">
+        <h3>Số liệu đối chứng trực tiếp trên cùng tập FER2013</h3>
+        <table class="t" style="font-size:13.5px">
+          <tr><th>Chỉ số đánh giá</th><th class="num">48×48 (Lần 1)</th><th class="num">96×96 (Lần 2)</th></tr>
+          <tr><td>Kích thước <code>layer4</code></td><td class="num"><code>[B, 512, 2, 2]</code></td><td class="num"><b><code>[B, 512, 3, 3]</code></b></td></tr>
+          <tr><td>Epoch đạt đỉnh hội tụ</td><td class="num">Epoch 48</td><td class="num"><b>Epoch 21 (nhanh ×2,3)</b></td></tr>
+          <tr><td>Test NLL Loss</td><td class="num">1,1387</td><td class="num"><b>0,9517</b></td></tr>
+          <tr class="best"><td>Test Accuracy / F1</td><td class="num">67,32% / 66,70%</td><td class="num"><b>70,10% / 69,30%</b></td></tr>
+        </table>
+        <p class="xs">Đáng chú ý nhất: các lớp cần nhìn chi tiết tinh tế như <code>neutral</code> tăng F1 từ <b>62,8% → 68,3%</b> (+5,5 điểm) và <code>angry</code> (nhíu mày) tăng từ <b>59,0% → 63,3%</b> (+4,3 điểm).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 26 -->
+  <section class="slide" data-sec="5">
+    <div class="tag"><span class="num">5</span>Câu hỏi phản biện 2</div>
+    <div class="q"><span>Q2.</span> Khi nào Trung bình nhân (Geometric Fusion) phản tác dụng, và vì sao Label Smoothing (ε = 0,1) lại là điều kiện tiên quyết?</div>
+    <button class="reveal-btn" data-target="a2">Xem phân tích điểm mù toán học</button>
+    <div class="reveal grid g2 fill" id="a2" style="gap:16px">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <h3>Con dao hai lưỡi của phép cộng Log-Xác suất</h3>
+        <div class="formula" style="font-size:18.5px">
+          ℓ<sub><i>c</i></sub> = <i>w</i> ln max(<i>p<sub>c</sub></i><sup>(<i>f</i>)</sup>, 10<sup>−9</sup>) + (1 − <i>w</i>) ln max(<i>p<sub>c</sub></i><sup>(<i>a</i>)</sup>, 10<sup>−9</sup>)
+        </div>
+        <ul class="clean red small">
+          <li><b>Điểm yếu chết người khi Mạng quá tự tin sai (Overconfident):</b> Nếu mô hình không được điều chuẩn, hàm Softmax dễ đẩy xác suất lớp đúng ở nhánh bị nhiễu xuống cực nhỏ (ví dụ <code>p_audio(đúng) = 0,0001</code> → <code>ln p = -9,21</code>).</li>
+          <li>Khi đó quyền “phủ quyết” quay ngược lại <b>giết chết dự đoán đúng</b> của nhánh mặt (dù <code>p_face(đúng) = 0,90</code>, tích vẫn bị kéo tụt thảm hại)!</li>
+        </ul>
+      </div>
+      <div class="card green" style="display:flex;flex-direction:column;gap:10px;justify-content:center">
+        <h3>Ba chốt chặn bảo vệ Geometric Fusion trong Đồ án</h3>
+        <ul class="clean green small">
+          <li><b>1. Label Smoothing <code>ε = 0,1</code> khi huấn luyện:</b> Phân bổ đều <code>0,1 / 7 ≈ 1,43%</code> xác suất nền cho mọi lớp, ngăn logits văng ra vô cùng và giữ sàn xác suất hợp lý ngay cả khi một nhánh gặp nhiễu.</li>
+          <li><b>2. Regularization giảm NLL Loss:</b> Kéo NLL từ ~1,13 xuống ~0,95–1,03 giúp phân bố xác suất phản ánh trung thực độ không chắc chắn.</li>
+          <li><b>3. Chặn dưới số học <code>1e-9</code> &amp; Chuyển chế độ động:</b> Khi mất hẳn tín hiệu âm thanh (<code>RMS ≤ 0,005</code>) hoặc mất mặt, hệ thống tự gán <code>w = 1,0</code> hoặc <code>0,0</code> thay vì nhân với nhiễu trắng!</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 27 -->
+  <section class="slide" data-sec="5">
+    <div class="tag"><span class="num">5</span>Câu hỏi phản biện 3</div>
+    <div class="q"><span>Q3.</span> Vì sao không nối thẳng vector đặc trưng (Early / Feature Fusion) hoặc dùng mạng lớn Wav2Vec2 + ViT ngay từ đầu?</div>
+    <button class="reveal-btn" data-target="a3">Xem bảng đối chiếu thiết kế</button>
+    <div class="reveal fill" id="a3">
+      <table class="t" style="font-size:13.5px">
+        <tr><th style="width:22%">Tiêu chí kỹ thuật</th><th style="width:39%">Early Fusion / Backbone khổng lồ (ViT + Wav2Vec2)</th><th>Late Fusion + CNN chuyên biệt (Thiết kế đã chọn)</th></tr>
+        <tr><td>Yêu cầu dữ liệu ghép cặp</td><td><b>Bắt buộc có video đồng bộ</b> (cùng người vừa nói vừa lộ mặt) để nối vector <code>[h_face ∥ h_audio]</code> lúc train</td><td><b>Train hoàn toàn độc lập</b> trên 70k ảnh mặt + 21k WAV rời nhau; tận dụng được nguồn dữ liệu lớn gấp nhiều lần</td></tr>
+        <tr><td>Động học hội tụ</td><td>Hai nhánh hội tụ lệch pha (Face 19 epoch, Audio 56 epoch) → một nhánh dễ thống trị gradient nhánh kia</td><td>Mỗi nhánh tối ưu LR, Augmentation, Dropout và Early Stopping riêng biệt tới đỉnh của chính nó</td></tr>
+        <tr><td>Chi phí GPU &amp; Tuning</td><td>Wav2Vec2 chỉ chạy được <code>batch_size = 16</code> trên T4, rất dễ OOM; 50 trials tuning tốn nhiều ngày</td><td><code>AudioCNN</code> chạy <code>batch_size = 64–256</code> cực nhẹ; toàn bộ hệ thống train trong vài chục phút</td></tr>
+        <tr><td>Triển khai Web / Edge</td><td>Nặng hàng trăm MB (~360 MB+), độ trễ cao trên CPU trình duyệt</td><td>Tổng 2 file ONNX chỉ <b>50 MB</b>, chạy 60 FPS trực tiếp trên Laptop/Mobile, chịu lỗi mất 1 kênh mượt mà</td></tr>
+      </table>
+      <div class="note blue" style="margin-top:10px">
+        <b>Triết lý tối ưu của đồ án:</b> Bắt đầu từ kiến trúc gọn, kiểm soát chặt chất lượng dữ liệu và đặc trưng để lấy trọn <b>82,92%</b> với chi phí suy luận tối thiểu; đồng thời kiến trúc code (<code>architecture.py</code>) vẫn mở sẵn nhánh <code>wav2vec2_base</code> và <code>vit_small_gray</code> cho hướng phát triển tiếp theo.
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 28 -->
+  <section class="slide" data-sec="5">
+    <div class="tag"><span class="num">✓</span>Tổng kết Đồ án</div>
+    <h2>Năm thông điệp kỹ thuật đúc kết từ quá trình thực hiện</h2>
+    <div class="grid" style="gap:10px">
+      <div class="card blue"><p><b>1. Nhãn sạch &amp; đặc trưng đồng nhất quan trọng hơn mạng phức tạp:</b> Thu về 7 lớp chuẩn (D-13) và chuẩn hóa Mel canonical <code>[-80, 0] dB</code> (D-19, sai số <code>0,000000</code>) loại bỏ hoàn toàn suy giảm hiệu năng âm thầm.</p></div>
+      <div class="card purple"><p><b>2. Chống rò rỉ dữ liệu ngay từ gốc:</b> Chia âm thanh độc lập theo 246 người nói, khử trùng MD5, tính Z-score chỉ trên tập Train và chỉ chọn siêu tham số/trọng số Fusion trên Validation.</p></div>
+      <div class="card orange"><p><b>3. Hiểu rõ hình học của Kiến trúc &amp; Regularization:</b> Nâng ảnh mặt lên <code>96×96</code> cứu lưới không gian <code>3×3</code> ở cuối ResNet-18; kết hợp <code>SpecAugment</code>, <code>Dropout</code> và <code>AdamW</code> tách nhóm giúp triệt tiêu Overfitting.</p></div>
+      <div class="card green"><p><b>4. Hợp nhất xác suất cần đi đôi với hiệu chỉnh (Calibration):</b> Nhờ <code>Label Smoothing ε = 0,1</code> và giảm NLL Loss, cơ chế <b>Geometric Late Fusion</b> phát huy quyền phủ quyết sai lầm, nâng độ chính xác lên <b>82,92%</b> (+11,18 điểm).</p></div>
+      <div class="card dark"><p><b>5. Tối ưu toàn diện từ Đĩa → GPU → Trình duyệt:</b> Cache Mel <code>.npy</code> tăng tốc nạp 550×, <code>AMP + channels_last</code> khai thác Tensor Core T4, và gộp BatchNorm xuất ONNX đưa mô hình chạy thời gian thực ngay trên thiết bị người dùng.</p></div>
+    </div>
+  </section>
+
+  <div class="progress" id="progress"></div>
+  <div class="bar">
+    <div class="sections" id="secNav">
+      <span data-s="0">Mở đầu</span>
+      <span data-s="1">01 Bài toán</span>
+      <span data-s="2">02 Xử lý Data</span>
+      <span data-s="3">03 Tối ưu hóa</span>
+      <span data-s="4">04 Kết quả</span>
+      <span data-s="5">05 Phản biện</span>
+    </div>
+    <div class="ctrl">
+      <button id="btnPrev" title="Slide trước">‹</button>
+      <span id="counter">1 / 28</span>
+      <button id="btnNext" title="Slide sau">›</button>
+      <button id="btnFull" title="Toàn màn hình">⛶</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox / Zoom Modal for Figures & Charts -->
+<div class="zoom-modal" id="zoomModal" aria-hidden="true">
+  <div class="zoom-toolbar">
+    <span id="zoomLevel">100%</span>
+    <button type="button" id="zoomOutBtn" title="Thu nhỏ (−)">−</button>
+    <button type="button" id="zoomInBtn" title="Phóng to (+)">+</button>
+    <button type="button" id="zoomResetBtn" title="Khôi phục kích thước (1:1)">1:1</button>
+    <button type="button" id="zoomCloseBtn" title="Đóng (Esc)">✕ Đóng</button>
+  </div>
+  <div class="zoom-stage" id="zoomStage"></div>
+  <div class="zoom-caption" id="zoomCaption"></div>
+</div>
+
+<script>
+/* ================== VERIFIED DATA FROM REPOSITORY RUNS ================== */
+const DATA = {
+  // Real epochs sampled every 3 epochs from runs/face_resnet18_20261115_145634 & 20261117_062124
+  epX1: [1,4,7,10,13,16,19,22,25,28,31,34,37,40,43,46,48,52,56,60],
+  trAcc1: [32.1,55.1,59.9,62.8,65.9,68.8,71.7,74.9,77.9,81.1,83.9,86.8,88.8,90.7,92.1,93.3,93.7,94.9,95.2,95.3],
+  vaAcc1: [45.0,55.5,59.7,61.7,61.9,63.2,62.5,64.7,65.8,64.8,65.3,65.1,64.8,65.4,65.8,65.0,66.0,65.7,65.8,65.6],
+  epX2: [1,3,6,9,12,15,18,21,24,27,30,33],
+  trAcc2: [32.3,58.0,64.6,69.0,73.1,77.7,81.7,85.7,88.9,91.3,93.2,94.5],
+  vaAcc2: [51.9,58.4,62.2,66.0,67.5,66.0,67.5,68.5,66.3,66.1,67.6,67.6],
+
+  // Real fusion sensitivity curve (results/runs/20261204-0100/fusion_curve.csv & runs/fusion_20261115_154811)
+  wGrid: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+  geomTestAcc: [64.80, 68.03, 72.10, 76.59, 80.97, 82.92, 81.66, 78.52, 75.63, 73.52, 71.74],
+  geomValAcc:  [66.51, 69.98, 73.85, 78.47, 82.09, 83.78, 81.71, 78.18, 75.16, 72.71, 71.00],
+  arithRun1Acc:[62.98, 64.66, 66.56, 69.62, 72.71, 75.09, 71.93, 69.91, 68.38, 67.60, 66.89],
+
+  // Summary horizontal bars
+  summaryBars: [
+    {label: 'AudioCNN — Lần 1 (SpecAug nhẹ)', value: 62.81, color: '#94a3b8'},
+    {label: 'AudioCNN — Lần 2 & Hiện hành', value: 64.80, color: '#0f766e'},
+    {label: 'FaceCNN — Lần 1 (48×48, overfit)', value: 67.32, color: '#9cc0e3'},
+    {label: 'FaceCNN — Lần 2 (96×96, reg mạnh)', value: 70.10, color: '#3b82f6'},
+    {label: 'FaceCNN — Hiện hành (70k cân bằng)', value: 71.21, color: '#1f4e79'},
+    {label: 'Late Fusion — Lần 1 (Arithmetic)', value: 75.09, color: '#c2610c'},
+    {label: 'Late Fusion — Lần 2 (Geometric)', value: 82.13, color: '#38a169'},
+    {label: 'Late Fusion — Hiện hành (Geometric)', value: 82.92, color: '#2f7d4f'}
+  ],
+
+  // Per-class F1 from results/runs/20261204-0100/fusion_results.json
+  classes: ['Angry', 'Disgust', 'Fear', 'Happy', 'Sad', 'Surprise', 'Neutral'],
+  f1Face:  [67.53, 76.92, 62.10, 87.67, 59.16, 83.20, 64.23],
+  f1Audio: [68.97, 59.12, 60.14, 70.08, 58.93, 70.35, 61.15],
+  f1Fuse:  [83.05, 82.17, 77.32, 90.05, 75.61, 90.81, 79.05],
+
+  // Interactive simulator scenarios (3 representative classes for clarity, normalized with remaining 4 classes)
+  scenarios: [
+    {
+      noteTrue: 'Sad (Đúng)', noteWrong: 'Angry (Nhiễu micro)', noteThird: 'Neutral',
+      pf: [0.45, 0.10, 0.35, 0.10], // [True, Wrong, Third, Others]
+      pa: [0.15, 0.80, 0.03, 0.02],
+      explainGeom: '<b>Geometric thắng!</b> Nhánh Mặt thấy xác suất <code>Angry</code> rất thấp (0,10) nên <b>phủ quyết</b> sai lầm tự tin thái quá (0,80) của Nhánh Tiếng, giữ lớp đúng <code>Sad</code> ở vị trí số 1.',
+      explainArith: '<b>Arithmetic đoán SAI!</b> Con số 0,80 quá lớn của Nhánh Tiếng kéo trung bình cộng của <code>Angry</code> vượt lên dẫn đầu, lấn át sự phân vân hợp lý của Nhánh Mặt.'
+    },
+    {
+      noteTrue: 'Sad (Cảm xúc thật)', noteWrong: 'Happy (Cười xã giao)', noteThird: 'Neutral',
+      pf: [0.28, 0.62, 0.06, 0.04],
+      pa: [0.72, 0.04, 0.18, 0.06],
+      explainGeom: '<b>Geometric bắt đúng cảm xúc thật!</b> Giọng nói trầm nghẹn cho <code>Happy = 0,04</code>, triệt tiêu nụ cười gượng trên mặt và tôn lớp đồng thuận <code>Sad</code> lên cao nhất.',
+      explainArith: '<b>Arithmetic bị đánh lừa ở w ≥ 0,6:</b> Phép cộng tuyến tính dễ bị kéo theo nụ cười bề mặt dù giọng nói hoàn toàn không có âm sắc vui vẻ.'
+    },
+    {
+      noteTrue: 'Fear (Đúng)', noteWrong: 'Surprise', noteThird: 'Sad',
+      pf: [0.42, 0.38, 0.12, 0.08],
+      pa: [0.44, 0.12, 0.36, 0.08],
+      explainGeom: '<b>Đồng thuận khuếch đại độ tự tin:</b> Mặt phân vân <code>Fear/Surprise</code>, Tiếng phân vân <code>Fear/Sad</code>. Giao điểm chung duy nhất là <code>Fear</code> được đẩy vọt lên <b>61,5%</b>!',
+      explainArith: '<b>Arithmetic cũng đúng nhưng tự tin thấp hơn (43,0%):</b> Các lớp nhiễu đơn lẻ (<code>Surprise</code>, <code>Sad</code>) vẫn giữ tỷ trọng lớn làm phân bố bị bè phẳng.'
+    }
+  ]
+};
+
+/* ================== DECK NAVIGATION ================== */
+const deck = document.getElementById('deck');
+const slides = [...document.querySelectorAll('.slide')];
+let cur = 0;
+function fit() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720) * 0.98;
+  deck.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+function go(i) {
+  i = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, k) => { s.classList.toggle('active', k === i); s.classList.toggle('prev', k < i); });
+  cur = i;
+  document.getElementById('counter').textContent = `${i + 1} / ${slides.length}`;
+  document.getElementById('progress').style.width = `${(i + 1) / slides.length * 100}%`;
+  const sec = slides[i].dataset.sec;
+  document.querySelectorAll('#secNav span').forEach(sp => sp.classList.toggle('on', sp.dataset.s === sec));
+  history.replaceState(null, '', '#' + (i + 1));
+}
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT'].includes(e.target.tagName)) return;
+  const zm = document.getElementById('zoomModal');
+  if (zm && zm.classList.contains('open')) return;
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(slides.length - 1);
+  else if (e.key.toLowerCase() === 'f') toggleFull();
+});
+document.getElementById('btnPrev').onclick = () => go(cur - 1);
+document.getElementById('btnNext').onclick = () => go(cur + 1);
+function toggleFull() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
+document.getElementById('btnFull').onclick = toggleFull;
+document.querySelectorAll('#secNav span').forEach(sp => sp.onclick = () => go(slides.findIndex(s => s.dataset.sec === sp.dataset.s)));
+document.querySelectorAll('.reveal-btn').forEach(b => b.onclick = () => {
+  document.getElementById(b.dataset.target).classList.add('show'); b.style.display = 'none';
+});
+window.addEventListener('resize', fit);
+
+/* ================== SVG & CHART HELPERS ================== */
+const fmt = (v, d = 2) => v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+function svgEl(tag, attrs, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function drawSummaryBars() {
+  const el = document.getElementById('chartSummary');
+  if (!el) return;
+  el.innerHTML = DATA.summaryBars.map(it => `
+    <div class="row"><div>${it.label}</div>
+      <div class="track"><div class="fillb" style="width:${it.value}%;background:${it.color}"></div></div>
+      <div class="val">${fmt(it.value)}%</div></div>`).join('');
+}
+
+/* Slide 11: Mel dB Range Mismatch Diagram */
+function drawMelBug() {
+  const svg = document.getElementById('melBugSvg');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const w = 600, h = 185, L = 175, R = 28, T = 26, B = 34;
+  const X = db => L + (db - (-90)) / (30 - (-90)) * (w - L - R);
+  [-80, -60, -40, -20, 0, 20].forEach(t => {
+    svg.appendChild(svgEl('line', { x1: X(t), x2: X(t), y1: T, y2: h - B, stroke: t === 0 ? '#94a3b8' : '#e2e8f0', 'stroke-dasharray': t === 0 ? '4 3' : '' }));
+    svg.appendChild(svgEl('text', { x: X(t), y: h - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#475569' }, `${t} dB`));
+  });
+  const rows = [
+    { name: 'mel.py Canonical (Chuẩn)', min: -80, max: 0, mean: -58.3, color: '#2f7d4f' },
+    { name: 'Web TS (melSpectrogram128)', min: -80, max: 0, mean: -58.3, color: '#1f4e79' },
+    { name: 'prepare_data10k (cũ, n_fft=1024)', min: -61.9, max: 0, mean: -44.5, color: '#c2610c' },
+    { name: 'realtime_app (cũ, ref=1.0)', min: -62.0, max: 18.0, mean: -39.6, color: '#b42318' }
+  ];
+  rows.forEach((r, i) => {
+    const y = T + 10 + i * 31;
+    svg.appendChild(svgEl('text', { x: L - 10, y: y + 12, 'text-anchor': 'end', 'font-size': 12, fill: '#0f172a', 'font-weight': i === 0 || i === 3 ? 700 : 500 }, r.name));
+    svg.appendChild(svgEl('rect', { x: X(r.min), y, width: X(r.max) - X(r.min), height: 17, rx: 5, fill: r.color, opacity: 0.85 }));
+    svg.appendChild(svgEl('circle', { cx: X(r.mean), cy: y + 8.5, r: 4, fill: '#fff', stroke: '#0f172a', 'stroke-width': 1.5 }));
+  });
+  svg.appendChild(svgEl('text', { x: (L + w - R) / 2, y: h - 3, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#64748b' }, 'Miền cường độ phổ Mel (dB) · Chấm tròn trắng: trung bình mẫu'));
+}
+
+/* Slide 14: Warmup + Cosine LR Schedule */
+function drawLrSchedule() {
+  const svg = document.getElementById('lrSvg');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const w = 580, h = 165, L = 48, R = 18, T = 16, B = 32;
+  const E = 60, W = 3, rMin = 0.01;
+  const X = e => L + e / E * (w - L - R);
+  const Y = v => T + (1 - v) * (h - T - B);
+  [0, 0.5, 1.0].forEach(v => {
+    svg.appendChild(svgEl('line', { x1: L, x2: w - R, y1: Y(v), y2: Y(v), stroke: '#e2e8f0' }));
+    svg.appendChild(svgEl('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: '#64748b' }, v === 1 ? 'η₀' : v === 0.5 ? '0,5η₀' : '0'));
+  });
+  [0, 3, 15, 30, 45, 60].forEach(e => {
+    svg.appendChild(svgEl('text', { x: X(e), y: h - B + 15, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#64748b' }, e));
+  });
+  svg.appendChild(svgEl('rect', { x: X(0), y: T, width: X(W) - X(0), height: h - T - B, fill: '#ffedd5', opacity: 0.7 }));
+  let pts = [];
+  for (let e = 0; e <= E; e++) {
+    const phi = e < W ? (e + 1) / (W + 0.0001) : rMin + (1 - rMin) * 0.5 * (1 + Math.cos(Math.PI * (e - W) / (E - W)));
+    pts.push(`${e === 0 ? 'M' : 'L'}${X(e)},${Y(Math.min(1, phi))}`);
+  }
+  svg.appendChild(svgEl('path', { d: pts.join(' '), fill: 'none', stroke: '#1f4e79', 'stroke-width': 2.8 }));
+  svg.appendChild(svgEl('text', { x: X(3) + 8, y: T + 14, 'font-size': 12, fill: '#c2610c', 'font-weight': 700 }, 'Warmup 3 epoch → Hạ mượt Cosine về 0,01·η₀'));
+  svg.appendChild(svgEl('text', { x: (L + w - R) / 2, y: h - 3, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#475569' }, 'Epoch huấn luyện'));
+}
+
+/* Slide 15: Overfitting Run 1 vs Run 2 Curves */
+function drawOverfitCurves() {
+  const svg = document.getElementById('overfitSvg');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const w = 590, h = 250, L = 46, R = 18, T = 16, B = 36;
+  const X = e => L + (e - 1) / 59 * (w - L - R);
+  const Y = v => T + (1 - (v - 30) / 70) * (h - T - B);
+  [40, 55, 70, 85, 100].forEach(t => {
+    svg.appendChild(svgEl('line', { x1: L, x2: w - R, y1: Y(t), y2: Y(t), stroke: '#e2e8f0' }));
+    svg.appendChild(svgEl('text', { x: L - 6, y: Y(t) + 4, 'text-anchor': 'end', 'font-size': 11.5, fill: '#64748b' }, t + '%'));
+  });
+  [1, 10, 21, 30, 40, 48, 60].forEach(e => {
+    svg.appendChild(svgEl('text', { x: X(e), y: h - B + 15, 'text-anchor': 'middle', 'font-size': 11.5, fill: e === 21 ? '#1f4e79' : '#64748b', 'font-weight': e === 21 ? 700 : 400 }, e));
+  });
+  const plotLine = (xs, ys, color, dash, width = 2.4) => {
+    const d = xs.map((e, i) => `${i ? 'L' : 'M'}${X(e)},${Y(ys[i])}`).join(' ');
+    svg.appendChild(svgEl('path', { d, fill: 'none', stroke: color, 'stroke-width': width, 'stroke-dasharray': dash || '' }));
+  };
+  plotLine(DATA.epX1, DATA.trAcc1, '#b42318', '5 4', 2.2);
+  plotLine(DATA.epX1, DATA.vaAcc1, '#ef4444', '', 2.0);
+  plotLine(DATA.epX2, DATA.trAcc2, '#64748b', '3 3', 2.0);
+  plotLine(DATA.epX2, DATA.vaAcc2, '#1f4e79', '', 3.0);
+
+  // Peak markers
+  svg.appendChild(svgEl('circle', { cx: X(21), cy: Y(68.5), r: 5, fill: '#2f7d4f' }));
+  svg.appendChild(svgEl('text', { x: X(21) + 7, y: Y(68.5) - 6, 'font-size': 11.5, fill: '#2f7d4f', 'font-weight': 700 }, 'Đỉnh Lần 2: 68,5% (Ep 21)'));
+  svg.appendChild(svgEl('circle', { cx: X(48), cy: Y(66.0), r: 4.5, fill: '#ef4444' }));
+
+  const leg = [
+    ['Lần 1 Train Acc (vọt 95,4% — Overfit)', '#b42318', '5 4'],
+    ['Lần 1 Val Acc (bão hòa 66,0%)', '#ef4444', ''],
+    ['Lần 2 Train Acc (điều chuẩn êm)', '#64748b', '3 3'],
+    ['Lần 2 Val Acc (96×96 + Dropout 0,4)', '#1f4e79', '']
+  ];
+  leg.forEach((l, i) => {
+    const lx = w - R - 235, ly = T + 115 + i * 18;
+    svg.appendChild(svgEl('line', { x1: lx, x2: lx + 20, y1: ly, y2: ly, stroke: l[1], 'stroke-width': 2.5, 'stroke-dasharray': l[2] }));
+    svg.appendChild(svgEl('text', { x: lx + 26, y: ly + 4, 'font-size': 11.2, fill: '#1e293b' }, l[0]));
+  });
+  svg.appendChild(svgEl('text', { x: (L + w - R) / 2, y: h - 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#475569' }, 'Epoch'));
+}
+
+/* Slide 16: Interactive Late Fusion Simulator + Real Curve */
+let fusionMethod = 'geometric';
+function renderFusionSim() {
+  const w = parseFloat(document.getElementById('wRange').value);
+  document.getElementById('wVal').textContent = w.toFixed(2);
+  const sc = DATA.scenarios[+document.getElementById('simScenario').value];
+  const labels = [sc.noteTrue, sc.noteWrong, sc.noteThird, '4 lớp còn lại'];
+  let fused = [];
+  if (fusionMethod === 'arithmetic') {
+    fused = sc.pf.map((pf, i) => w * pf + (1 - w) * sc.pa[i]);
+  } else {
+    const logs = sc.pf.map((pf, i) => w * Math.log(Math.max(pf, 1e-9)) + (1 - w) * Math.log(Math.max(sc.pa[i], 1e-9)));
+    const mx = Math.max(...logs);
+    const exps = logs.map(l => Math.exp(l - mx));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    fused = exps.map(e => e / sum);
+  }
+  const bestIdx = fused.indexOf(Math.max(...fused));
+  const simBars = document.getElementById('simBars');
+  simBars.innerHTML = labels.map((lb, i) => {
+    const isWin = i === bestIdx;
+    const col = i === 0 ? '#2f7d4f' : i === 1 ? '#b42318' : '#64748b';
+    return `<div style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px">
+        <span><b style="color:${col}">${lb}</b> ${isWin ? '<span class="pill green" style="padding:1px 7px;font-size:11px">Dự đoán ŷ</span>' : ''}</span>
+        <span class="mono xs">Mặt ${(sc.pf[i]*100).toFixed(0)}% · Tiếng ${(sc.pa[i]*100).toFixed(0)}% → <b>Fusion ${(fused[i]*100).toFixed(1)}%</b></span>
+      </div>
+      <div style="background:#e2e8f0;height:14px;border-radius:6px;overflow:hidden">
+        <div style="width:${fused[i]*100}%;height:100%;background:${col};transition:width .25s ease"></div>
+      </div>
+    </div>`;
+  }).join('');
+  const verdict = document.getElementById('simVerdict');
+  verdict.className = 'note ' + (bestIdx === 0 ? 'green' : 'red');
+  verdict.innerHTML = fusionMethod === 'geometric' ? sc.explainGeom : sc.explainArith;
+  drawFusionCurve(w);
+}
+
+function drawFusionCurve(activeW = 0.5) {
+  const svg = document.getElementById('fusionCurveSvg');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const w = 500, h = 215, L = 44, R = 16, T = 14, B = 34;
+  const X = wf => L + wf * (w - L - R);
+  const Y = v => T + (1 - (v - 60) / 26) * (h - T - B);
+  [60, 65, 70, 75, 80, 85].forEach(t => {
+    svg.appendChild(svgEl('line', { x1: L, x2: w - R, y1: Y(t), y2: Y(t), stroke: '#e2e8f0' }));
+    svg.appendChild(svgEl('text', { x: L - 6, y: Y(t) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#64748b' }, t + '%'));
+  });
+  DATA.wGrid.forEach((wf, i) => {
+    if (i % 2 === 0 || wf === 0.5) {
+      svg.appendChild(svgEl('text', { x: X(wf), y: h - B + 15, 'text-anchor': 'middle', 'font-size': 11, fill: '#475569' }, wf.toFixed(1)));
+    }
+  });
+  // Active w_face vertical marker
+  svg.appendChild(svgEl('line', { x1: X(activeW), x2: X(activeW), y1: T, y2: h - B, stroke: '#1f4e79', 'stroke-width': 1.8, 'stroke-dasharray': '4 3' }));
+
+  const drawS = (arr, color, dash) => {
+    const d = arr.map((v, i) => `${i ? 'L' : 'M'}${X(DATA.wGrid[i])},${Y(v)}`).join(' ');
+    svg.appendChild(svgEl('path', { d, fill: 'none', stroke: color, 'stroke-width': 2.6, 'stroke-dasharray': dash || '' }));
+    arr.forEach((v, i) => svg.appendChild(svgEl('circle', { cx: X(DATA.wGrid[i]), cy: Y(v), r: 3.2, fill: color })));
+  };
+  drawS(DATA.arithRun1Acc, '#c2610c', '5 4');
+  drawS(DATA.geomValAcc, '#94a3b8', '2 3');
+  drawS(DATA.geomTestAcc, '#2f7d4f', '');
+
+  const idx = Math.round(activeW * 10);
+  svg.appendChild(svgEl('circle', { cx: X(activeW), cy: Y(DATA.geomTestAcc[idx]), r: 5.5, fill: '#1f4e79', stroke: '#fff', 'stroke-width': 2 }));
+  svg.appendChild(svgEl('text', { x: X(0.5), y: Y(82.92) - 9, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#2f7d4f', 'font-weight': 700 }, 'Đỉnh 82,92% (w=0,5)'));
+
+  const leg = [
+    ['Geometric Test (Hiện hành)', '#2f7d4f', ''],
+    ['Geometric Val (chọn w_best)', '#94a3b8', '2 3'],
+    ['Arithmetic Test (Lần 1)', '#c2610c', '5 4']
+  ];
+  leg.forEach((l, i) => {
+    const lx = L + 8, ly = T + 8 + i * 16;
+    svg.appendChild(svgEl('line', { x1: lx, x2: lx + 16, y1: ly, y2: ly, stroke: l[1], 'stroke-width': 2.4, 'stroke-dasharray': l[2] }));
+    svg.appendChild(svgEl('text', { x: lx + 22, y: ly + 4, 'font-size': 11, fill: '#334155' }, l[0]));
+  });
+  svg.appendChild(svgEl('text', { x: (L + w - R) / 2, y: h - 3, 'text-anchor': 'middle', 'font-size': 11, fill: '#475569' }, 'Trọng số nhánh mặt w_face (0 = Audio-only, 1 = Face-only)'));
+}
+
+document.getElementById('wRange').addEventListener('input', renderFusionSim);
+document.getElementById('simScenario').addEventListener('change', renderFusionSim);
+document.getElementById('btnGeom').onclick = () => {
+  fusionMethod = 'geometric';
+  document.getElementById('btnGeom').classList.add('active');
+  document.getElementById('btnArith').classList.remove('active');
+  renderFusionSim();
+};
+document.getElementById('btnArith').onclick = () => {
+  fusionMethod = 'arithmetic';
+  document.getElementById('btnArith').classList.add('active');
+  document.getElementById('btnGeom').classList.remove('active');
+  renderFusionSim();
+};
+
+/* Slide 20: Per-Class Grouped Bar Chart */
+function drawPerClass() {
+  const svg = document.getElementById('perClassSvg');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const w = 540, h = 235, L = 42, R = 12, T = 26, B = 32;
+  const Y = v => T + (1 - (v - 40) / 60) * (h - T - B);
+  [40, 55, 70, 85, 100].forEach(t => {
+    svg.appendChild(svgEl('line', { x1: L, x2: w - R, y1: Y(t), y2: Y(t), stroke: '#e2e8f0' }));
+    svg.appendChild(svgEl('text', { x: L - 5, y: Y(t) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#64748b' }, t + '%'));
+  });
+  const gw = (w - L - R) / DATA.classes.length;
+  const bw = 15;
+  DATA.classes.forEach((cls, i) => {
+    const cx = L + gw * (i + 0.5);
+    const vals = [DATA.f1Face[i], DATA.f1Audio[i], DATA.f1Fuse[i]];
+    const cols = ['#1f4e79', '#0f766e', '#2f7d4f'];
+    vals.forEach((v, k) => {
+      const x = cx + (k - 1.5) * bw + 1;
+      const r = svgEl('rect', { x, y: Y(v), width: bw - 2, height: (h - B) - Y(v), fill: cols[k], rx: 3 });
+      r.appendChild(svgEl('title', {}, `${cls} — ${['Face','Audio','Fusion'][k]}: ${v.toFixed(2)}%`));
+      svg.appendChild(r);
+      if (k === 2) {
+        svg.appendChild(svgEl('text', { x: x + (bw - 2) / 2, y: Y(v) - 4, 'text-anchor': 'middle', 'font-size': 10, fill: '#22603b', 'font-weight': 700 }, Math.round(v)));
+      }
+    });
+    svg.appendChild(svgEl('text', { x: cx, y: h - B + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#1e293b', 'font-weight': 600 }, cls));
+  });
+  const leg = [['Face-only', '#1f4e79'], ['Audio-only', '#0f766e'], ['Geometric Fusion (w=0,5)', '#2f7d4f']];
+  leg.forEach((l, i) => {
+    const lx = L + i * 150;
+    svg.appendChild(svgEl('rect', { x: lx, y: 6, width: 12, height: 10, rx: 2, fill: l[1] }));
+    svg.appendChild(svgEl('text', { x: lx + 16, y: 15, 'font-size': 11.5, fill: '#334155', 'font-weight': 600 }, l[0]));
+  });
+}
+
+/* ================== INIT ================== */
+drawSummaryBars();
+drawMelBug();
+drawLrSchedule();
+drawOverfitCurves();
+renderFusionSim();
+drawPerClass();
+fit();
+const start = parseInt(location.hash.slice(1)) - 1;
+go(isNaN(start) ? 0 : start);
+setTimeout(() => { const h = document.getElementById('help'); if (h) h.style.opacity = .5; }, 4500);
+
+/* ================== IMAGE & CHART ZOOM LIGHTBOX ================== */
+const zoomModal = document.getElementById('zoomModal');
+const zoomStage = document.getElementById('zoomStage');
+const zoomCaption = document.getElementById('zoomCaption');
+const zoomLevelEl = document.getElementById('zoomLevel');
+let zScale = 1, zTx = 0, zTy = 0, isDragging = false, dragStartX = 0, dragStartY = 0, activeZoomEl = null;
+
+function applyZoomTransform() {
+  if (!activeZoomEl) return;
+  activeZoomEl.style.transform = `translate(${zTx}px, ${zTy}px) scale(${zScale})`;
+  zoomLevelEl.textContent = `${Math.round(zScale * 100)}%`;
+}
+function setZoom(newScale, resetPan = false) {
+  zScale = Math.max(0.75, Math.min(4.5, newScale));
+  if (resetPan || zScale === 1) { zTx = 0; zTy = 0; }
+  applyZoomTransform();
+}
+function openZoomModal(node, captionText) {
+  zoomStage.innerHTML = '';
+  if (node.tagName.toLowerCase() === 'img') {
+    const img = document.createElement('img');
+    img.src = node.getAttribute('src');
+    img.alt = node.alt || '';
+    img.className = 'zoom-content';
+    img.draggable = false;
+    activeZoomEl = img;
+  } else if (node.tagName.toLowerCase() === 'svg') {
+    const wrap = document.createElement('div');
+    wrap.className = 'zoom-content';
+    const clonedSvg = node.cloneNode(true);
+    clonedSvg.removeAttribute('id');
+    wrap.appendChild(clonedSvg);
+    activeZoomEl = wrap;
+  }
+  zoomStage.appendChild(activeZoomEl);
+  zoomCaption.textContent = captionText || 'Cuộn chuột để phóng to/thu nhỏ · Kéo chuột để di chuyển · Nhấp đúp để phóng 2x · Bấm Esc để đóng';
+  setZoom(1, true);
+  zoomModal.classList.add('open');
+  zoomModal.setAttribute('aria-hidden', 'false');
+}
+function closeZoomModal() {
+  zoomModal.classList.remove('open');
+  zoomModal.setAttribute('aria-hidden', 'true');
+  zoomStage.innerHTML = '';
+  activeZoomEl = null;
+}
+
+document.querySelectorAll('img.fig').forEach(img => {
+  img.title = 'Bấm để phóng to hình';
+  img.addEventListener('click', e => {
+    e.stopPropagation();
+    const figbox = img.closest('.figbox');
+    const innerCap = figbox ? figbox.querySelector('.cap') : null;
+    const nextEl = figbox ? figbox.nextElementSibling : null;
+    const capText = innerCap ? innerCap.textContent : ((nextEl && nextEl.classList.contains('cap')) ? nextEl.textContent : img.alt);
+    openZoomModal(img, capText);
+  });
+});
+
+['melBugSvg', 'lrSvg', 'overfitSvg', 'fusionCurveSvg', 'perClassSvg'].forEach(id => {
+  const svg = document.getElementById(id);
+  if (!svg) return;
+  svg.classList.add('zoomable');
+  svg.setAttribute('title', 'Bấm để phóng to biểu đồ');
+  svg.addEventListener('click', e => {
+    e.stopPropagation();
+    const card = svg.closest('.card');
+    const h3 = card ? card.querySelector('h3') : null;
+    openZoomModal(svg, h3 ? h3.textContent : 'Biểu đồ chi tiết');
+  });
+});
+
+document.getElementById('zoomInBtn').onclick = e => { e.stopPropagation(); setZoom(zScale + 0.35); };
+document.getElementById('zoomOutBtn').onclick = e => { e.stopPropagation(); setZoom(zScale - 0.35); };
+document.getElementById('zoomResetBtn').onclick = e => { e.stopPropagation(); setZoom(1, true); };
+document.getElementById('zoomCloseBtn').onclick = e => { e.stopPropagation(); closeZoomModal(); };
+
+zoomModal.addEventListener('wheel', e => {
+  if (!zoomModal.classList.contains('open')) return;
+  e.preventDefault();
+  setZoom(zScale + (e.deltaY < 0 ? 0.25 : -0.25));
+}, { passive: false });
+
+zoomStage.addEventListener('dblclick', e => {
+  e.stopPropagation();
+  if (zScale > 1.1) setZoom(1, true); else setZoom(2.2);
+});
+
+zoomStage.addEventListener('mousedown', e => {
+  if (e.button !== 0 || !activeZoomEl) return;
+  isDragging = true; dragStartX = e.clientX - zTx; dragStartY = e.clientY - zTy;
+  zoomStage.classList.add('dragging');
+});
+window.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  zTx = e.clientX - dragStartX; zTy = e.clientY - dragStartY;
+  applyZoomTransform();
+});
+window.addEventListener('mouseup', () => { isDragging = false; zoomStage.classList.remove('dragging'); });
+zoomStage.addEventListener('click', e => { if (e.target === zoomStage) closeZoomModal(); });
+zoomModal.addEventListener('click', e => { if (e.target === zoomModal) closeZoomModal(); });
+
+document.addEventListener('keydown', e => {
+  if (!zoomModal.classList.contains('open')) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeZoomModal(); }
+  else if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(zScale + 0.35); }
+  else if (e.key === '-') { e.preventDefault(); setZoom(zScale - 0.35); }
+  else if (e.key === '0') { e.preventDefault(); setZoom(1, true); }
+}, true);
+</script>
+</body>
+</html>
