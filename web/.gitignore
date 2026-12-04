@@ -1,0 +1,18 @@
+# --- Node / Vite ---
+node_modules
+dist
+public/wasm
+public/models/*.onnx
+public/models/*.tflite
+
+# --- Python ---
+__pycache__/
+.cache/
+runs/
+*.pt
+.ipynb_checkpoints/
+DataViet/
+data_datviet/
+data_datviet.zip
+.DS_Store
+.venv/

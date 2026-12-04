@@ -1,0 +1,118 @@
+{
+  "faces": [
+    {
+      "id": "face-angry",
+      "emotion": "angry",
+      "labelVi": "Giận dữ",
+      "url": "/demo_samples/faces/face_0_angry.png",
+      "dataset": "Face-10K Test Split",
+      "runsConfidence": 0.1466
+    },
+    {
+      "id": "face-disgust",
+      "emotion": "disgust",
+      "labelVi": "Ghê tởm",
+      "url": "/demo_samples/faces/face_1_disgust.png",
+      "dataset": "Face-10K Test Split",
+      "runsConfidence": 0.1011
+    },
+    {
+      "id": "face-fear",
+      "emotion": "fear",
+      "labelVi": "Sợ hãi",
+      "url": "/demo_samples/faces/face_2_fear.png",
+      "dataset": "Face-10K Test Split",
+      "runsConfidence": 0.134
+    },
+    {
+      "id": "face-happy",
+      "emotion": "happy",
+      "labelVi": "Vui vẻ",
+      "url": "/demo_samples/faces/face_3_happy.png",
+      "dataset": "Face-10K Test Split",
+      "runsConfidence": 0.1685
+    },
+    {
+      "id": "face-sad",
+      "emotion": "sad",
+      "labelVi": "Buồn",
+      "url": "/demo_samples/faces/face_4_sad.png",
+      "dataset": "Face-10K Test Split",
+      "runsConfidence": 0.1597
+    },
+    {
+      "id": "face-surprise",
+      "emotion": "surprise",
+      "labelVi": "Ngạc nhiên",
+      "url": "/demo_samples/faces/face_5_surprise.png",
+      "dataset": "Face-10K Test Split",
+      "runsConfidence": 0.1406
+    },
+    {
+      "id": "face-neutral",
+      "emotion": "neutral",
+      "labelVi": "Trung tính",
+      "url": "/demo_samples/faces/face_6_neutral.png",
+      "dataset": "Face-10K Test Split",
+      "runsConfidence": 0.1494
+    }
+  ],
+  "voices": [
+    {
+      "id": "voice-angry",
+      "emotion": "angry",
+      "labelVi": "Giận dữ",
+      "url": "/demo_samples/audio/voice_0_angry.wav",
+      "dataset": "Audio-10K Val Split",
+      "runsConfidence": 0.1786
+    },
+    {
+      "id": "voice-disgust",
+      "emotion": "disgust",
+      "labelVi": "Ghê tởm",
+      "url": "/demo_samples/audio/voice_1_disgust.wav",
+      "dataset": "Audio-10K Val Split",
+      "runsConfidence": 0.106
+    },
+    {
+      "id": "voice-fear",
+      "emotion": "fear",
+      "labelVi": "Sợ hãi",
+      "url": "/demo_samples/audio/voice_2_fear.wav",
+      "dataset": "Audio-10K Val Split",
+      "runsConfidence": 0.1344
+    },
+    {
+      "id": "voice-happy",
+      "emotion": "happy",
+      "labelVi": "Vui vẻ",
+      "url": "/demo_samples/audio/voice_3_happy.wav",
+      "dataset": "Audio-10K Val Split",
+      "runsConfidence": 0.2214
+    },
+    {
+      "id": "voice-sad",
+      "emotion": "sad",
+      "labelVi": "Buồn",
+      "url": "/demo_samples/audio/voice_4_sad.wav",
+      "dataset": "Audio-10K Val Split",
+      "runsConfidence": 0.1297
+    },
+    {
+      "id": "voice-surprise",
+      "emotion": "surprise",
+      "labelVi": "Ngạc nhiên",
+      "url": "/demo_samples/audio/voice_5_surprise.wav",
+      "dataset": "Audio-10K Val Split",
+      "runsConfidence": 0.1038
+    },
+    {
+      "id": "voice-neutral",
+      "emotion": "neutral",
+      "labelVi": "Trung tính",
+      "url": "/demo_samples/audio/voice_6_neutral.wav",
+      "dataset": "Audio-10K Val Split",
+      "runsConfidence": 0.1261
+    }
+  ]
+}
